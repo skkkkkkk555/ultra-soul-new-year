@@ -274,79 +274,68 @@
       border-left:1px solid var(--line); border-right:1px solid var(--line);
     }
   }
-  /* ===== 「ハイ！」の瞬間の演出（動画の周り） =====
-     画面全体に固定した1枚のcanvas＋画面端の発光＋大きな文字。
+  /* ページ下部のクレジット。簡素な画面を邪魔しない小さな文字 */
+  .credit{
+    margin-top:28px; padding-top:14px; border-top:1px solid var(--line);
+    font-size:11.5px; line-height:1.7; color:var(--dim);
+    overflow-wrap:anywhere;
+  }
+  .credit p{ margin:0; }
+  /* ===== 年越しの瞬間の演出 =====
+     ほぼ無彩色（黒・白）に赤を一色だけ。文字は動画に重ねず、
+     動画の外側の余白に「Cheers to 2027!」だけを置く（位置はJSが
+     動画の矩形から空きの大きい側を選ぶ）。周囲は細い線と粒が
+     静かに広がるだけ。弾む動きはなく、約1.4秒で鋭く出て消える。
      pointer-events:none で操作を一切邪魔せず、画面外へはみ出さない。
-     普段は hidden（見えない＋タップできない）で、約2.8秒だけ出る。 */
+     普段は hidden（見えない＋タップできない）。 */
   #hai-fx{
     position:fixed; inset:0; z-index:60; overflow:hidden;
     pointer-events:none !important;
   }
   #hai-canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
-  #hai-edge{
-    position:absolute; inset:0; opacity:0;
-    box-shadow:
-      inset 0 0 0 3px rgba(230,0,18,.95),
-      inset 0 0 42px 6px rgba(230,0,18,.55),
-      inset 0 0 130px 24px rgba(255,176,46,.28);
+  #cheers{
+    position:absolute; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;
+    opacity:0; overflow:hidden; pointer-events:none !important;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
   }
-  #hai-fx.go #hai-edge{ animation:hai-edge 2.8s ease-out both; }
-  @keyframes hai-edge{
-    0%{ opacity:0; }
-    6%{ opacity:1; }
-    22%{ opacity:.45; }
-    38%{ opacity:.9; }
-    100%{ opacity:0; }
+  #cheers .cheers-rule{
+    display:block; width:26px; height:1px; background:var(--red);
+    margin-bottom:14px;
   }
-  #hai-text{
-    position:absolute; left:50%; top:50%; width:min(94vw, 720px);
-    transform:translate(-50%,-50%); text-align:center; opacity:0;
-    isolation:isolate;
+  #cheers .cheers-to{
+    display:block; line-height:1.2; color:var(--dim);
+    font-family:Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-style:italic; letter-spacing:.04em; white-space:nowrap;
   }
-  /* 明るい映像の上でも読めるよう、文字の後ろに暗い陰影を敷く */
-  #hai-text::before{
-    content:""; position:absolute; z-index:-1; left:50%; top:50%;
-    width:118%; height:240%; transform:translate(-50%,-50%);
-    background:radial-gradient(ellipse at center,
-      rgba(0,0,0,.62) 0%, rgba(0,0,0,.38) 46%, rgba(0,0,0,0) 72%);
+  #cheers .cheers-year{
+    display:block; line-height:1.02; color:var(--ink); white-space:nowrap;
+    font-family:"Helvetica Neue", Helvetica, Arial, var(--sans);
+    font-weight:200; letter-spacing:-.035em;
+    font-variant-numeric:tabular-nums;
   }
-  #hai-main-text{
-    display:block; font-weight:900; line-height:1.05; letter-spacing:.02em;
-    color:#fff; white-space:nowrap;
-    text-shadow:
-      0 0 18px rgba(230,0,18,.95), 0 0 54px rgba(230,0,18,.75),
-      0 4px 0 rgba(230,0,18,.9), 0 10px 34px rgba(0,0,0,.85),
-      2px 2px 0 rgba(0,0,0,.65), -2px 2px 0 rgba(0,0,0,.65),
-      2px -2px 0 rgba(0,0,0,.65), -2px -2px 0 rgba(0,0,0,.65);
-  }
-  #hai-sub-text{
-    display:block; margin-top:10px; font-weight:800; line-height:1.3;
-    color:#ffd98a; overflow-wrap:anywhere;
-    text-shadow:0 0 16px rgba(255,176,46,.8), 0 3px 18px rgba(0,0,0,.9);
-  }
-  #hai-sub-text:empty{ display:none; }
-  #hai-fx.go #hai-text{ animation:hai-pop 2.8s cubic-bezier(.16,1.3,.3,1) both; }
-  @keyframes hai-pop{
-    0%{ opacity:0; transform:translate(-50%,-50%) scale(.55); }
-    9%{ opacity:1; transform:translate(-50%,-50%) scale(1.07); }
-    16%{ opacity:1; transform:translate(-50%,-50%) scale(1); }
-    72%{ opacity:1; transform:translate(-50%,-52%) scale(1.02); }
-    100%{ opacity:0; transform:translate(-50%,-56%) scale(1.05); }
+  #cheers .cheers-bang{ color:var(--red); font-weight:300; }
+  /* 余白が横長で狭いときは1行に並べる */
+  #cheers.compact{ flex-direction:row; align-items:center; gap:12px; }
+  #cheers.compact .cheers-rule{ display:none; }
+  /* 演出の間だけ動画以外の表示を薄くし、動画と文字だけが残るようにする */
+  main > *:not(.frame){ transition:opacity .18s ease; }
+  body.hai-moment main > *:not(.frame){ opacity:.08; }
+  #hai-fx.go #cheers{ animation:cheers-in 1.4s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes cheers-in{
+    0%{ opacity:0; transform:translateY(8px); }
+    10%{ opacity:1; transform:translateY(0); }
+    76%{ opacity:1; transform:translateY(0); }
+    100%{ opacity:0; transform:translateY(-4px); }
   }
   @media (prefers-reduced-motion: reduce){
     button:active:not(:disabled){ transform:none; }
-    /* 動きを減らす設定では弾けず、静かに出て消えるだけにする */
-    #hai-fx.go #hai-text{ animation:hai-fade 2.8s ease both; }
-    #hai-fx.go #hai-edge{ animation:hai-edge-soft 2.8s ease both; }
+    /* 動きを減らす設定では移動せず、静かに出て消えるだけにする */
+    #hai-fx.go #cheers{ animation:cheers-fade 1.4s ease both; }
+    main > *:not(.frame){ transition:none; }
   }
-  @keyframes hai-fade{
-    0%{ opacity:0; transform:translate(-50%,-50%); }
-    12%{ opacity:1; transform:translate(-50%,-50%); }
-    78%{ opacity:1; transform:translate(-50%,-50%); }
-    100%{ opacity:0; transform:translate(-50%,-50%); }
-  }
-  @keyframes hai-edge-soft{
-    0%{ opacity:0; } 15%{ opacity:.4; } 75%{ opacity:.4; } 100%{ opacity:0; }
+  @keyframes cheers-fade{
+    0%{ opacity:0; } 14%{ opacity:1; } 76%{ opacity:1; } 100%{ opacity:0; }
   }
 </style>
 </head>
@@ -440,12 +429,15 @@
     </div>
     <div id="log" aria-label="動作ログ"></div>
   </details>
+  <footer class="credit hide-in-theater">
+    <p>楽曲・映像: B'z「ultra soul」／B'z Official YouTube Channel</p>
+    <p>本ページは非公式の個人ページです。B'zおよび関係各社とは関係ありません。</p>
+  </footer>
 </main>
 
 <div id="hai-fx" aria-hidden="true" hidden>
   <canvas id="hai-canvas"></canvas>
-  <div id="hai-edge"></div>
-  <div id="hai-text"><span id="hai-main-text">ハイ！</span><span id="hai-sub-text"></span></div>
+  <div id="cheers"><span class="cheers-rule"></span><span class="cheers-to" id="cheers-to">Cheers to</span><span class="cheers-year" id="cheers-year">2027<span class="cheers-bang">!</span></span></div>
 </div>
 
 <script>
@@ -990,20 +982,22 @@
       (currentRate !== 1 ? "（現在 " + currentRate + "倍速で補正中）" : "");
   }
 
-  // ---------- 「ハイ！」の瞬間の演出 ----------
-  // 発火は「ハイ！」予定時刻（再生開始目標＋66秒）に合わせる。
-  // 試験・テストモード・本番すべてで出し、本番だけ新年の挨拶を添える。
-  // canvas1枚・粒子は最大72個・約2.8秒で消えて後片付けする。
+  // ---------- 年越しの瞬間の演出 ----------
+  // 発火は予定時刻（再生開始目標＋66秒）に合わせる。試験・テスト・本番
+  // すべてで同じ演出を出す（試験で見た目を確認できるように）。
+  // 文字は「Cheers to 2027!」だけ。動画には重ねず、動画の外側で
+  // 空きの大きい余白に置く。周囲は細い線と粒が静かに広がるだけ。
+  // canvas1枚・粒は42個・約1.4秒で消えて後片付けする。
   var haiFxEl = document.getElementById("hai-fx");
   var haiCanvas = document.getElementById("hai-canvas");
-  var haiTextEl = document.getElementById("hai-text");
-  var haiMainTextEl = document.getElementById("hai-main-text");
-  var haiSubTextEl = document.getElementById("hai-sub-text");
+  var cheersEl = document.getElementById("cheers");
+  var cheersToEl = document.getElementById("cheers-to");
+  var cheersYearEl = document.getElementById("cheers-year");
   var haiFxTimer = null;
   var haiFxCleanupTimer = null;
   var haiFxRaf = null;
   var haiFxActive = false;
-  var HAI_FX_MS = 2800;
+  var HAI_FX_MS = 1400;
   function haiReducedMotion(){
     return !!(window.matchMedia &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -1021,6 +1015,7 @@
     if (haiFxRaf != null) { cancelAnimationFrame(haiFxRaf); haiFxRaf = null; }
     haiFxEl.classList.remove("go");
     haiFxEl.hidden = true;
+    document.body.classList.remove("hai-moment");
     try {
       var ctx = haiCanvas.getContext("2d");
       if (ctx) ctx.clearRect(0, 0, haiCanvas.width, haiCanvas.height);
@@ -1046,40 +1041,84 @@
       scheduleHaiFx();
     }, wait);
   }
+  // 「Cheers to 2027!」を動画の外側の余白へ置く。
+  // 上下の余白が十分なら大きい方へ、足りなければ左右の大きい方へ。
+  // どの場合も動画の矩形とは重ならず、画面からはみ出さない。
+  function placeCheers(rect, vw, vh){
+    var topH = Math.max(0, rect.top);
+    var botH = Math.max(0, vh - rect.bottom);
+    var leftW = Math.max(0, rect.left);
+    var rightW = Math.max(0, vw - rect.right);
+    var box;
+    if (botH >= 48) {
+      box = { left: 0, top: rect.bottom, width: vw, height: botH };
+    } else if (topH >= 84 && Math.max(leftW, rightW) < 104) {
+      box = { left: 0, top: 0, width: vw, height: topH };
+    } else if (Math.max(leftW, rightW) >= 104) {
+      box = leftW >= rightW
+        ? { left: 0, top: 0, width: leftW, height: vh }
+        : { left: rect.right, top: 0, width: rightW, height: vh };
+    } else {
+      // 余白がどこも小さい画面では、一番大きい余白に小さく収める
+      var bands = [
+        { left: 0, top: rect.bottom, width: vw, height: botH },
+        { left: 0, top: 0, width: vw, height: topH },
+        { left: 0, top: 0, width: leftW, height: vh },
+        { left: rect.right, top: 0, width: rightW, height: vh }
+      ];
+      box = bands[0];
+      bands.forEach(function(b){
+        if (b.width * b.height > box.width * box.height) box = b;
+      });
+    }
+    // 「2027!」の幅はおよそ文字サイズの2.55倍。小さな「Cheers to」との
+    // 大きさの対比で見せるため、年は余白の幅・高さいっぱいまで大きくする。
+    // 横長で狭い余白では1行に並べる（compact）。
+    var compact = box.height < 96 && box.width > box.height * 2;
+    cheersEl.classList.toggle("compact", compact);
+    var yearSize, toSize;
+    if (compact) {
+      yearSize = clamp(Math.min((box.width - 28) / 3.6, box.height - 14), 24, 64);
+      toSize = clamp(yearSize * 0.36, 12, 22);
+    } else {
+      yearSize = clamp(Math.min(
+        (box.width - 28) * 0.8 / 2.55,
+        Math.max(26, box.height - 32) / 1.06
+      ), 26, 148);
+      toSize = clamp(yearSize * 0.19, 12, 26);
+    }
+    cheersEl.style.left = Math.round(box.left) + "px";
+    cheersEl.style.top = Math.round(box.top) + "px";
+    cheersEl.style.width = Math.round(box.width) + "px";
+    cheersEl.style.height = Math.round(box.height) + "px";
+    cheersYearEl.style.fontSize = Math.round(yearSize) + "px";
+    cheersToEl.style.fontSize = Math.round(toSize) + "px";
+  }
   function triggerHaiFx(){
     if (haiFxTimer != null) { clearTimeout(haiFxTimer); haiFxTimer = null; }
     if (!mode || (state !== "playing" && state !== "firing")) return;
     if (haiFxActive) stopHaiFx();
     haiFxActive = true;
     var isMain = mode === "main";
-    haiMainTextEl.textContent = "ハイ！";
-    haiSubTextEl.textContent = isMain ? "あけましておめでとう" : "";
-    // 文字は動画の中央に、動画幅に合わせて置く（画面からはみ出さない）
     var rect = stage.getBoundingClientRect();
     var vw = window.innerWidth || document.documentElement.clientWidth || 360;
     var vh = window.innerHeight || document.documentElement.clientHeight || 640;
-    var cx = rect.width > 0 ? rect.left + rect.width / 2 : vw / 2;
-    var cy = rect.height > 0 ? rect.top + rect.height / 2 : vh / 2;
-    cx = clamp(cx, 0, vw);
-    cy = clamp(cy, 0, vh);
-    haiTextEl.style.left = cx + "px";
-    haiTextEl.style.top = cy + "px";
-    haiTextEl.style.width = Math.min(vw * 0.94, Math.max(260, rect.width * 1.04)) + "px";
-    var mainSize = clamp(Math.min(rect.width * 0.27, vw * 0.3), 56, 168);
-    haiMainTextEl.style.fontSize = mainSize + "px";
-    haiSubTextEl.style.fontSize = clamp(mainSize * 0.24, 18, 40) + "px";
+    placeCheers(rect, vw, vh);
     haiFxEl.hidden = false;
     // アニメーションを最初から流す
     haiFxEl.classList.remove("go");
     void haiFxEl.offsetWidth;
     haiFxEl.classList.add("go");
-    log("「ハイ！」の瞬間です" + (isMain ? "。あけましておめでとうございます" : ""));
-    setStatus(isMain ? "ハイ！ あけましておめでとうございます" : "ハイ！",
-      isMain ? "年が明けました。" : "「ハイ！」の時刻です。", "", "ok");
-    if (!haiReducedMotion()) runHaiParticles(rect, vw, vh);
+    document.body.classList.add("hai-moment");
+    log(isMain ? "年が明けました。Cheers to 2027!" : "指定時刻になりました。Cheers to 2027!");
+    setStatus(isMain ? "あけましておめでとうございます" : "指定時刻になりました。",
+      isMain ? "2027年になりました。" : "試験の指定時刻です。", "", "");
+    if (!haiReducedMotion()) runHaiLines(rect, vw, vh);
     haiFxCleanupTimer = setTimeout(stopHaiFx, HAI_FX_MS);
   }
-  function runHaiParticles(rect, vw, vh){
+  // 動画の周囲に、細い線と粒だけを静かに広げる。
+  // 色は白と、わずかな赤だけ。重力も回転もない。
+  function runHaiLines(rect, vw, vh){
     var ctx;
     try { ctx = haiCanvas.getContext("2d"); } catch (e) { ctx = null; }
     if (!ctx) return;
@@ -1088,93 +1127,66 @@
     haiCanvas.width = Math.round(vw * dpr);
     haiCanvas.height = Math.round(vh * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var colors = ["#e60012", "#ffffff", "#ffb02e", "#ffd98a", "#ff5a4e"];
-    var particles = [];
-    var scale = clamp(Math.min(vw, vh) / 420, 0.7, 1.25);
-    function spawn(count, burstAt){
-      for (var i = 0; i < count; i++) {
-        // 動画の周囲（四辺）から弾ける。角からは斜め外向きに強く飛ぶ
-        var edge = Math.floor(Math.random() * 4);
-        var t = Math.random();
-        var x, y, nx, ny;
-        if (edge === 0) { x = rect.left + rect.width * t; y = rect.top; nx = 0; ny = -1; }
-        else if (edge === 1) { x = rect.left + rect.width * t; y = rect.bottom; nx = 0; ny = 1; }
-        else if (edge === 2) { x = rect.left; y = rect.top + rect.height * t; nx = -1; ny = 0; }
-        else { x = rect.right; y = rect.top + rect.height * t; nx = 1; ny = 0; }
-        if (burstAt) { x = burstAt.x; y = burstAt.y; nx = burstAt.nx; ny = burstAt.ny; }
-        var speed = (130 + Math.random() * 290) * scale;
-        var spread = (Math.random() - 0.5) * 1.15;
-        var cos = Math.cos(spread), sin = Math.sin(spread);
-        var dx = nx * cos - ny * sin;
-        var dy = nx * sin + ny * cos;
-        // 半分は外向き、半分は動画の上へ舞い込む向きにして、
-        // 画面端いっぱいの動画でも周りに長く残って見えるようにする
-        if (Math.random() < 0.5) { dx = -dx; dy = -dy; }
-        particles.push({
-          x: x, y: y,
-          vx: dx * speed + (Math.random() - 0.5) * 70 * scale,
-          vy: dy * speed - (70 + Math.random() * 150) * scale,
-          w: (7 + Math.random() * 8) * scale,
-          h: (4 + Math.random() * 6) * scale,
-          rot: Math.random() * Math.PI * 2,
-          vr: (Math.random() - 0.5) * 14,
-          round: Math.random() < 0.38,
-          color: colors[Math.floor(Math.random() * colors.length)],
-          born: performance.now(),
-          life: 2000 + Math.random() * 700
-        });
-      }
+    var grains = [];
+    for (var i = 0; i < 42; i++) {
+      // 動画の四辺から外向きにだけ、ゆっくり漂う粒
+      var edge = Math.floor(Math.random() * 4);
+      var t = Math.random();
+      var x, y, nx, ny;
+      if (edge === 0) { x = rect.left + rect.width * t; y = rect.top; nx = 0; ny = -1; }
+      else if (edge === 1) { x = rect.left + rect.width * t; y = rect.bottom; nx = 0; ny = 1; }
+      else if (edge === 2) { x = rect.left; y = rect.top + rect.height * t; nx = -1; ny = 0; }
+      else { x = rect.right; y = rect.top + rect.height * t; nx = 1; ny = 0; }
+      var speed = 16 + Math.random() * 38;
+      grains.push({
+        x: x, y: y,
+        vx: nx * speed + (Math.random() - 0.5) * 10,
+        vy: ny * speed + (Math.random() - 0.5) * 10,
+        r: 0.7 + Math.random() * 0.9,
+        red: i % 7 === 0,
+        delay: Math.random() * 180
+      });
     }
-    spawn(48, null);
-    // 少し遅れて四隅から2波目（合計72個まで）
-    var corners = [
-      { x: rect.left, y: rect.top, nx: -0.7, ny: -0.7 },
-      { x: rect.right, y: rect.top, nx: 0.7, ny: -0.7 },
-      { x: rect.left, y: rect.bottom, nx: -0.7, ny: 0.7 },
-      { x: rect.right, y: rect.bottom, nx: 0.7, ny: 0.7 }
-    ];
-    var secondWaveAt = performance.now() + 340;
-    var secondWaveDone = false;
-    var last = performance.now();
+    // 赤い細線は余白の大きい側（下か上）の辺に引く
+    var redBelow = (vh - rect.bottom) >= rect.top;
+    var start = performance.now();
+    var DURATION = 1250;
     function frame(now){
       if (!haiFxActive) { haiFxRaf = null; return; }
-      var dt = Math.min(50, now - last) / 1000;
-      last = now;
-      if (!secondWaveDone && now >= secondWaveAt) {
-        secondWaveDone = true;
-        corners.forEach(function(c){ spawn(6, c); });
-      }
+      var elapsed = now - start;
+      var t = clamp(elapsed / DURATION, 0, 1);
+      var ease = 1 - Math.pow(1 - t, 3);
       ctx.clearRect(0, 0, vw, vh);
-      var alive = false;
-      for (var i = 0; i < particles.length; i++) {
-        var p = particles[i];
-        var age = now - p.born;
-        if (age < 0 || age > p.life) continue;
-        alive = true;
-        p.vy += 520 * scale * dt;          // 重力
-        p.vx *= (1 - 0.9 * dt);            // 空気抵抗
-        p.vy *= (1 - 0.35 * dt);
-        p.x += p.vx * dt;
-        p.y += p.vy * dt + Math.sin((age / 130) + p.rot) * 14 * dt; // ひらひら
-        p.rot += p.vr * dt;
-        var fade = age < 120 ? age / 120 : 1 - Math.max(0, (age - p.life * 0.55) / (p.life * 0.45));
-        ctx.save();
-        ctx.globalAlpha = clamp(fade, 0, 1);
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
-        if (p.round) {
-          ctx.beginPath();
-          ctx.arc(0, 0, p.w * 0.34, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          // 紙吹雪は回転で幅が変わって見えるようにする
-          var squash = Math.abs(Math.cos(age / 160 + p.rot));
-          ctx.fillRect(-p.w / 2, -p.h / 2, p.w * (0.25 + squash * 0.75), p.h);
-        }
-        ctx.restore();
+      // 動画を囲む細い線が、少しだけ外へ広がって消える
+      var off = 3 + ease * 15;
+      ctx.strokeStyle = "rgba(244,244,242," + (0.5 * (1 - t)).toFixed(3) + ")";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rect.left - off, rect.top - off,
+        rect.width + off * 2, rect.height + off * 2);
+      // 赤い細線が辺の中央から左右へ伸びて消える
+      var redLen = Math.min(rect.width * 0.38, 240) * ease;
+      var redY = redBelow ? rect.bottom + off + 7 : rect.top - off - 7;
+      ctx.strokeStyle = "rgba(230,0,18," + (0.9 * (1 - t * t)).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.moveTo(rect.left + rect.width / 2 - redLen / 2, redY);
+      ctx.lineTo(rect.left + rect.width / 2 + redLen / 2, redY);
+      ctx.stroke();
+      // 粒
+      for (var j = 0; j < grains.length; j++) {
+        var g = grains[j];
+        var age = elapsed - g.delay;
+        if (age < 0) continue;
+        var gt = clamp(age / (DURATION - 180), 0, 1);
+        var alpha = (gt < 0.15 ? gt / 0.15 : 1 - (gt - 0.15) / 0.85) * 0.85;
+        ctx.fillStyle = g.red
+          ? "rgba(230,0,18," + alpha.toFixed(3) + ")"
+          : "rgba(244,244,242," + alpha.toFixed(3) + ")";
+        ctx.beginPath();
+        ctx.arc(g.x + g.vx * age / 1000, g.y + g.vy * age / 1000,
+          g.r, 0, Math.PI * 2);
+        ctx.fill();
       }
-      if (alive || !secondWaveDone) {
+      if (t < 1) {
         haiFxRaf = requestAnimationFrame(frame);
       } else {
         haiFxRaf = null;
