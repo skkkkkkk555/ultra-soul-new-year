@@ -395,6 +395,7 @@
     <div class="readouts">
       <div class="ro"><span class="k">時刻補正（端末 → 日本標準時）</span><span class="v" id="ro-sync">未同期</span></div>
       <div class="ro"><span class="k">同期品質</span><span class="v" id="ro-sync-quality">未測定</span></div>
+      <div class="ro"><span class="k">同期誤差の推定</span><span class="v" id="ro-sync-error">未測定</span></div>
       <div class="ro"><span class="k">再生開始の遅れ（前倒し量）</span><span class="v" id="ro-latency">未測定</span></div>
       <div class="ro"><span class="k">動画の位置 / 理想の位置</span><span class="v" id="ro-pos">—</span></div>
       <div class="ro"><span class="k">現在のズレ（＋は進みすぎ）</span><span class="v" id="ro-drift">—</span></div>
@@ -422,6 +423,7 @@
       <ol>
         <li>まず「1. 試験再生」で音が出るか確認してください。測った遅れ・時刻補正・ズレを学習し、本番の初期値に使います。繰り返すと中央値で安定し、異常値は捨てます。時刻指定のテストモードでも同じ学習をします。</li>
         <li>本番は午後11時55分ごろに開き直し、「2. 本番」を押して待つだけです。画面は開いたままにしてください。</li>
+        <li>複数端末で同時に鳴らす場合は、端末ごとに「1. 試験再生」を済ませてから本番を予約してください。各端末が自分の遅れを学習し、同じ目標時刻に寄せます。時刻は複数の時刻サービスへ並行に問い合わせて補正し、予約中も再同期します。補正の仕組みは自動テストで確認していますが、実機複数台での体感は未確認です。</li>
         <li class="warnline">Bluetoothイヤホンは音が0.1〜0.3秒遅れます。本体スピーカーか有線がおすすめです。</li>
         <li>Web上のURLで開いてください。ファイル（file://）で直接開くとYouTubeエラー153で再生できないことがあります。</li>
         <li>学習データはこの端末の中だけに保存し、ページを開き直しても残って本番に使われます。外部へは送りません。念のため詳細から文字列として書き出し・読み込みもできます。時刻同期のため外部の時刻サービスへ接続しますが、個人情報は送りません。</li>
@@ -506,7 +508,7 @@
     "cd-label","clock-source","now-jst","countdown","cd-main","cd-frac",
     "target-label","hai-label","btn-test","btn-main","btn-test-title","btn-main-title","btn-now","btn-stop",
     "status","status-title","status-body","status-next",
-    "ro-sync","ro-sync-quality","ro-latency","ro-pos","ro-drift","ro-correct",
+    "ro-sync","ro-sync-quality","ro-sync-error","ro-latency","ro-pos","ro-drift","ro-correct",
     "ro-player","ro-wake","ro-learned","btn-reset-learning","log","btn-show-ui",
     "timed-details","timed-input","btn-timed-2","btn-timed-5","btn-timed-reserve","timed-hint",
     "learn-storage-note","learn-io-text","btn-learn-export","btn-learn-import","learn-io-note"
@@ -525,10 +527,45 @@
   var perfOffset = Date.now() - performance.now();
   var syncOffsetMs = null;
   var syncWarning = "";
-  function correctedNow(){ return performance.now() + perfOffset; }
-  function setOffsetFromDevice(offsetMs){
+  var syncErrorMs = null;      // 同期誤差の推定（±ms）
+  var clockDriftPpm = 0;       // 端末時計のドリフト推定（offsetの変化率）
+  var syncAnchorPerf = null;   // offsetを測った時点（performance.now基準）
+  var syncHistory = [];        // {perf, offset} 再同期の履歴（ドリフト推定用）
+  function correctedNow(){
+    var p = performance.now();
+    var t = p + perfOffset;
+    if (syncAnchorPerf != null && clockDriftPpm) {
+      t += clockDriftPpm / 1000000 * (p - syncAnchorPerf);
+    }
+    return t;
+  }
+  // offsetはanchorPerf時点で測った値。ドリフト分はcorrectedNowが外挿する。
+  function setOffsetFromDevice(offsetMs, anchorPerf){
     syncOffsetMs = offsetMs;
     perfOffset = (Date.now() + offsetMs) - performance.now();
+    syncAnchorPerf = isFiniteNumber(anchorPerf) ? anchorPerf : performance.now();
+  }
+  function predictedOffsetNow(){
+    if (syncOffsetMs == null) return null;
+    var p = performance.now();
+    var off = syncOffsetMs;
+    if (syncAnchorPerf != null && clockDriftPpm) {
+      off += clockDriftPpm / 1000000 * (p - syncAnchorPerf);
+    }
+    return off;
+  }
+  function updateSyncErrorReadout(){
+    var el = els["ro-sync-error"];
+    if (!el) return;
+    if (syncErrorMs == null) {
+      el.textContent = "未測定";
+      el.className = "v bad";
+      return;
+    }
+    el.textContent = "±" + Math.round(syncErrorMs) + "ms" +
+      (clockDriftPpm ? "・時計ドリフト " +
+        (clockDriftPpm >= 0 ? "+" : "") + Math.round(clockDriftPpm) + "ppm補正中" : "");
+    el.className = "v " + (syncErrorMs <= 150 ? "good" : "bad");
   }
   function fmtClock(epoch){
     var d = new Date(epoch + 9 * 3600 * 1000);
@@ -569,6 +606,9 @@
   var handshakeTimer = null;
   var errorReloaded = false;
   var staleLogged = false;
+  var preFireChecked = false;
+  var lastWarmAt = 0;
+  var rewarming = false;
 
   // ---------- learning from test runs ----------
   // === LEARNING-CORE-START === (pure helpers; automated test extracts this block)
@@ -878,6 +918,8 @@
       els["ro-sync"].textContent = "学習した補正 " + signedMs(st.syncOffsetMs) + "（未同期）";
       els["ro-sync"].className = "v bad";
       els["clock-source"].textContent = "学習した時刻補正（未同期）";
+      syncErrorMs = null;
+      updateSyncErrorReadout();
       applied.push("時刻補正" + signedMs(st.syncOffsetMs));
     }
     if (applied.length) {
@@ -1561,32 +1603,119 @@
     });
   }
 
-  function median(values){
-    var s = values.slice().sort(function(a, b){ return a - b; });
-    var mid = Math.floor(s.length / 2);
-    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  // === PRECISION-CORE-START === (pure helpers; automated test extracts this block)
+  // 複数端末で同じ目標時刻に合うための精度計算。DOM・通信には触れない。
+  function precMedian(values){
+    if (!values || !values.length) return null;
+    var a = values.slice().sort(function(x, y){ return x - y; });
+    var mid = Math.floor(a.length / 2);
+    return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
   }
-  function analyzeSamples(samples){
-    if (!samples.length) return null;
-    var offsets = samples.map(function(s){ return s.offset; });
-    var med = median(offsets);
-    var used = samples;
-    if (samples.length >= 3) {
-      var filtered = samples.filter(function(s){
-        return Math.abs(s.offset - med) <= 500;
-      });
-      if (filtered.length >= 2) used = filtered;
-    }
-    var usedOffsets = used.map(function(s){ return s.offset; });
-    var spread = Math.max.apply(null, usedOffsets) - Math.min.apply(null, usedOffsets);
+  // 時刻サンプル {offset, rtt, perfMid, source} を統合する。
+  // 往復時間の短い応答ほど「サーバー時刻=往復の中点」の仮定が正確なので、
+  // 最小往復に近いサンプルだけを残し、外れ値を捨て、往復で重み付けして平均する。
+  function analyzeSyncSamples(samples){
+    var valid = (samples || []).filter(function(x){
+      return x && typeof x.offset === "number" && isFinite(x.offset) &&
+        typeof x.rtt === "number" && isFinite(x.rtt) && x.rtt >= 0 && x.rtt <= 5000;
+    });
+    if (!valid.length) return null;
+    var byRtt = valid.slice().sort(function(a, b){ return a.rtt - b.rtt; });
+    var minRtt = byRtt[0].rtt;
+    var keepAtLeast = Math.min(valid.length, 3);
+    var cand = byRtt.filter(function(x, i){
+      return i < keepAtLeast || x.rtt <= minRtt + 120;
+    });
+    var med = precMedian(cand.map(function(x){ return x.offset; }));
+    var inliers = cand.filter(function(x){ return Math.abs(x.offset - med) <= 250; });
+    if (inliers.length >= 2) cand = inliers;
+    var wSum = 0, offSum = 0, perfSum = 0, perfWeight = 0;
+    var sources = {};
+    cand.forEach(function(x){
+      var w = 1 / Math.pow(x.rtt + 40, 2);
+      wSum += w; offSum += w * x.offset;
+      if (typeof x.perfMid === "number" && isFinite(x.perfMid)) {
+        perfSum += w * x.perfMid; perfWeight += w;
+      }
+      if (x.source) sources[x.source] = true;
+    });
+    var offsets = cand.map(function(x){ return x.offset; });
+    var spread = Math.max.apply(null, offsets) - Math.min.apply(null, offsets);
+    var sourceCount = Object.keys(sources).length;
+    // 誤差推定: 最小往復の半分（中点仮定の上限）＋ばらつき＋単独ソース分の余裕
+    var errorMs = Math.sqrt(Math.pow(minRtt / 2, 2) + Math.pow(spread / 2, 2) +
+      Math.pow(sourceCount < 2 ? 60 : 20, 2));
+    if (cand.length < 3) errorMs += 40;
     return {
-      offset: median(usedOffsets),
+      offset: offSum / wSum,
       spread: spread,
-      rtt: median(used.map(function(s){ return s.rtt; })),
-      used: used.length,
-      total: samples.length
+      rtt: minRtt,
+      medianRtt: precMedian(cand.map(function(x){ return x.rtt; })),
+      used: cand.length,
+      total: valid.length,
+      sources: sourceCount,
+      errorMs: Math.round(errorMs),
+      anchorPerf: perfWeight ? perfSum / perfWeight : null
     };
   }
+  // 再同期履歴 {perf, offset} から端末時計のドリフト（ppm）を回帰推定する。
+  // 観測が短い・残差が大きい場合は推定せず0（誤推定で悪化させない）。
+  function estimateClockDrift(points){
+    var pts = (points || []).filter(function(x){
+      return x && typeof x.perf === "number" && isFinite(x.perf) &&
+        typeof x.offset === "number" && isFinite(x.offset);
+    }).slice().sort(function(a, b){ return a.perf - b.perf; });
+    if (pts.length < 2) return { ppm: 0, spanMs: 0, residualMs: null };
+    var span = pts[pts.length - 1].perf - pts[0].perf;
+    if (span < 30000) return { ppm: 0, spanMs: span, residualMs: null };
+    var n = pts.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    pts.forEach(function(x){
+      var t = (x.perf - pts[0].perf) / 1000; // 秒
+      sx += t; sy += x.offset; sxx += t * t; sxy += t * x.offset;
+    });
+    var denom = n * sxx - sx * sx;
+    if (!denom) return { ppm: 0, spanMs: span, residualMs: null };
+    var slopeMsPerSec = (n * sxy - sx * sy) / denom; // ms/秒 = ppm/1000
+    var intercept = (sy - slopeMsPerSec * sx) / n;
+    var sq = 0;
+    pts.forEach(function(x){
+      var t = (x.perf - pts[0].perf) / 1000;
+      var r = x.offset - (intercept + slopeMsPerSec * t);
+      sq += r * r;
+    });
+    var residual = Math.sqrt(sq / n);
+    var ppm = slopeMsPerSec * 1000;
+    if (residual > 80 || Math.abs(ppm) > 1000) {
+      return { ppm: 0, spanMs: span, residualMs: Math.round(residual) };
+    }
+    ppm = Math.max(-400, Math.min(400, ppm));
+    return { ppm: ppm, spanMs: span, residualMs: Math.round(residual) };
+  }
+  // 再生位置ズレ（+は進みすぎ）の補正計画。
+  // 目標は実効0.95〜1.05倍の微調整で約6秒かけて寄せること。YouTubeが受け付ける
+  // 速度は0.75/1.25等の離散値だけなので、短いパルスで平均速度をその範囲に収める。
+  // 大きなズレだけシークし、「ハイ！」直前は音を乱さないよう補正しない。
+  function planDriftCorrection(driftMs, phase, msToHai){
+    if (typeof driftMs !== "number" || !isFinite(driftMs)) return { action: "none" };
+    var abs = Math.abs(driftMs);
+    if (abs <= 40) return { action: "none", driftMs: driftMs };
+    if (typeof msToHai === "number" && msToHai > 0 && msToHai < 1200 && abs <= 400) {
+      return { action: "none", driftMs: driftMs, protectHai: true };
+    }
+    var seekThreshold = phase === "initial" ? 220 : 900;
+    if (abs > seekThreshold) return { action: "seek", driftMs: driftMs };
+    var effectiveRate = Math.max(0.95, Math.min(1.05, 1 - driftMs / 6000));
+    var pulseRate = driftMs > 0 ? 0.75 : 1.25;
+    // パルスでズレの85%だけ詰める（測定遅れによる行き過ぎ防止）
+    var pulseMs = Math.max(160, Math.min(1400, abs * 0.85 / 0.25));
+    return {
+      action: "rate", driftMs: driftMs,
+      effectiveRate: Math.round(effectiveRate * 1000) / 1000,
+      pulseRate: pulseRate, pulseMs: Math.round(pulseMs)
+    };
+  }
+  // === PRECISION-CORE-END ===
+
   function collectSamples(source, maxSamples, deadlinePerf){
     var samples = [];
     var failures = [];
@@ -1600,21 +1729,25 @@
       if (remain < 250) {
         return Promise.resolve({ samples: samples, failures: failures });
       }
-      var t0 = Date.now();
-      return fetchJson(source.url, Math.min(1200, remain)).then(function(j){
-        var t1 = Date.now();
+      var perf0 = performance.now();
+      var date0 = Date.now();
+      return fetchJson(source.url, Math.min(1100, remain)).then(function(j){
+        var rtt = performance.now() - perf0;
         var epoch = source.parse(j);
-        var rtt = t1 - t0;
         if (epoch == null || !isFinite(epoch) || rtt < 0 || rtt > 5000) {
           failures.push("abnormal");
           consecutiveFailures++;
         } else {
-          var offset = epoch - (t0 + t1) / 2;
+          // サーバー時刻は往復の中点にあったとみなす（Cristian法）
+          var offset = epoch - (date0 + rtt / 2);
           if (Math.abs(offset) > MAX_SYNC_OFFSET_MS) {
             failures.push("abnormal");
             consecutiveFailures++;
           } else {
-            samples.push({ offset: offset, rtt: rtt });
+            samples.push({
+              offset: offset, rtt: rtt,
+              perfMid: perf0 + rtt / 2, source: source.name
+            });
             consecutiveFailures = 0;
           }
         }
@@ -1635,14 +1768,32 @@
     if (failures.indexOf("http") >= 0) return "時刻サービスがエラーを返しました";
     return "時刻サービスへ接続できませんでした";
   }
-  function finishSync(analysis, failures){
+  function finishSync(analysis, failures, opts){
+    opts = opts || {};
+    // 再同期で大きく跳ぶ値は異常として捨て、既存の補正を維持する
+    if (analysis && opts.resync && syncOffsetMs != null) {
+      var predicted = predictedOffsetNow();
+      if (predicted != null && Math.abs(analysis.offset - predicted) > 600 &&
+          analysis.errorMs > 80) {
+        log("再同期の値が大きく跳んだため採用しません（既存の補正を維持）");
+        return { ok: false, offset: syncOffsetMs, kept: true };
+      }
+    }
     if (!analysis || analysis.spread > 2000) {
+      if (opts.resync && syncOffsetMs != null) {
+        log("再同期に失敗。既存の時刻補正を維持します");
+        return { ok: false, offset: syncOffsetMs, kept: true };
+      }
       var reason = analysis
         ? "時刻サンプルのばらつきが大きすぎました"
         : syncFailureReason(failures);
       var learnedSync = learnedStats(learnData).syncOffsetMs;
       var fallback = learnedSync != null ? learnedSync : 0;
+      clockDriftPpm = 0;
+      syncHistory = [];
       setOffsetFromDevice(fallback);
+      syncErrorMs = null;
+      updateSyncErrorReadout();
       syncOkThisRun = false;
       syncWarning = reason + (learnedSync != null
         ? "。試験で学習した時刻補正" + signedMs(learnedSync) + "で進めます。"
@@ -1659,54 +1810,86 @@
         (learnedSync != null ? "学習した補正で進めます" : "端末時刻で進めます"));
       return { ok: false, offset: fallback, reason: reason };
     }
-    var grade = "低";
-    if (analysis.used >= 3 && analysis.spread <= 60 && analysis.rtt <= 350) grade = "高";
-    else if (analysis.used >= 2 && analysis.spread <= 180 && analysis.rtt <= 900) grade = "中";
-    var estimatedError = Math.round(
-      analysis.spread / 2 + analysis.rtt / 4 + (analysis.used < 3 ? 250 : 0)
-    );
-    setOffsetFromDevice(analysis.offset);
+    var grade = analysis.errorMs <= 60 ? "高"
+      : analysis.errorMs <= 150 ? "中" : "低";
+    // ドリフト推定: 履歴へ積み、30秒以上の観測から回帰する
+    var anchorPerf = isFiniteNumber(analysis.anchorPerf)
+      ? analysis.anchorPerf : performance.now();
+    syncHistory.push({ perf: anchorPerf, offset: analysis.offset });
+    while (syncHistory.length > 12) syncHistory.shift();
+    var driftEst = estimateClockDrift(syncHistory);
+    clockDriftPpm = driftEst.ppm;
+    setOffsetFromDevice(analysis.offset, anchorPerf);
+    syncErrorMs = analysis.errorMs;
+    updateSyncErrorReadout();
     syncOkThisRun = true;
     syncWarning = grade === "低"
       ? "同期品質が低いため、数百ms程度ずれる可能性があります。"
       : "";
-    els["ro-sync"].textContent = "補正 " + signedMs(analysis.offset);
+    els["ro-sync"].textContent = "補正 " + signedMs(analysis.offset) +
+      (opts.resync ? "（再同期）" : "");
     els["ro-sync"].className = "v good";
     els["ro-sync-quality"].textContent =
-      grade + "（推定誤差±" + estimatedError + "ms・ばらつき±" +
-      Math.round(analysis.spread / 2) + "ms・往復" + Math.round(analysis.rtt) +
-      "ms・" + analysis.used + "/" + analysis.total + "回採用）";
+      grade + "（推定誤差±" + analysis.errorMs + "ms・ばらつき±" +
+      Math.round(analysis.spread / 2) + "ms・最小往復" + Math.round(analysis.rtt) +
+      "ms・" + analysis.used + "/" + analysis.total + "回採用・" +
+      analysis.sources + "サービス）";
     els["ro-sync-quality"].className = "v " + (grade === "低" ? "bad" : "good");
     els["clock-source"].textContent = "日本標準時（同期済み・品質" + grade + "）";
-    log("日本標準時に同期: 補正 " + signedMs(analysis.offset) +
-        "、品質" + grade + "、ばらつき±" + Math.round(analysis.spread / 2) + "ms");
-    return { ok: true, offset: analysis.offset, grade: grade };
+    log((opts.resync ? "再同期" : "日本標準時に同期") + ": 補正 " +
+        signedMs(analysis.offset) + "、推定誤差±" + analysis.errorMs +
+        "ms、品質" + grade +
+        (clockDriftPpm ? "、時計ドリフト" +
+          (clockDriftPpm >= 0 ? "+" : "") + Math.round(clockDriftPpm) + "ppm補正" : ""));
+    return { ok: true, offset: analysis.offset, grade: grade, errorMs: analysis.errorMs };
   }
-  function syncTime(budgetMs){
+  var syncInProgress = false;
+  function syncTime(budgetMs, opts){
+    opts = opts || {};
+    if (syncInProgress) {
+      return Promise.resolve({ ok: false, offset: syncOffsetMs || 0, busy: true });
+    }
+    syncInProgress = true;
     var deadline = performance.now() + Math.max(500, budgetMs);
-    return collectSamples(SYNC_SOURCES[0], 3, deadline).then(function(primary){
-      var primaryAnalysis = analyzeSamples(primary.samples);
-      if (primaryAnalysis && (primaryAnalysis.used >= 3 ||
-          (primaryAnalysis.used >= 2 && primaryAnalysis.spread <= 180))) {
-        return finishSync(primaryAnalysis, primary.failures);
-      }
-      if (performance.now() < deadline - 300) {
-        return collectSamples(SYNC_SOURCES[1], 2, deadline).then(function(secondary){
-          var secondaryAnalysis = analyzeSamples(secondary.samples);
-          var chosen = null;
-          if (primaryAnalysis && secondaryAnalysis) {
-            chosen = primaryAnalysis.used >= secondaryAnalysis.used
-              ? primaryAnalysis : secondaryAnalysis;
-          } else {
-            chosen = primaryAnalysis || secondaryAnalysis;
-          }
-          return finishSync(chosen, primary.failures.concat(secondary.failures));
-        });
-      }
-      return finishSync(primaryAnalysis, primary.failures);
-    }).catch(function(){
-      return finishSync(null, ["network"]);
+    var rounds = opts.resync ? 2 : 3;
+    // 複数の時刻サービスへ並行に問い合わせる（片方の遅延・障害に引きずられない）
+    var jobs = SYNC_SOURCES.map(function(source){
+      return collectSamples(source, rounds, deadline);
     });
+    return Promise.all(jobs).then(function(results){
+      syncInProgress = false;
+      var samples = [], failures = [];
+      results.forEach(function(r){
+        samples = samples.concat(r.samples);
+        failures = failures.concat(r.failures);
+      });
+      return finishSync(analyzeSyncSamples(samples), failures, opts);
+    }).catch(function(){
+      syncInProgress = false;
+      return finishSync(null, ["network"], opts);
+    });
+  }
+  // 予約中の定期再同期。発火18秒前以降は止め、直前の乱れを避ける。
+  var resyncTimer = null;
+  function clearResync(){
+    if (resyncTimer != null) { clearTimeout(resyncTimer); resyncTimer = null; }
+  }
+  function scheduleResync(){
+    clearResync();
+    if (state !== "armed") return;
+    var remain = targetEpoch - correctedNow();
+    if (remain <= 30000) return;
+    var delay = remain > 70000 ? 25000 : Math.max(1000, remain - 25000);
+    resyncTimer = setTimeout(function(){
+      resyncTimer = null;
+      if (state !== "armed") return;
+      if (targetEpoch - correctedNow() <= 18000) return;
+      syncTime(3500, { resync: true }).then(function(){
+        scheduleFireCheck();
+        scheduleHaiFx();
+        scheduleResync();
+      });
+    }, delay);
   }
 
   // ---------- latency measurement ----------
@@ -1756,10 +1939,12 @@
         return { ok: false };
       }
       log("無音再生OK（初回遅れ " + Math.round(performance.now() - tCmd) + "ms）");
+      // 無音で温めてバッファを確保する。余裕があれば2.2秒分まで進める
+      var warmTarget = (deadlineEpoch - correctedNow() > 9000) ? 2.2 : 0.8;
       return waitFor(function(){
         var p = estimatedPos();
-        return p != null && p >= 0.8;
-      }, 2500, token).then(function(){
+        return p != null && p >= warmTarget;
+      }, 4000, token).then(function(){
         if (token !== prepToken) return { ok: false, cancelled: true };
         // 音量0のまま無音解除を確認し、準備中の音漏れを防ぐ。
         cmd("unMute");
@@ -1813,6 +1998,8 @@
           updateLatencyReadout();
           cmd("pauseVideo");
           cmd("seekTo", [0, true]);
+          cmd("setPlaybackRate", [1]);
+          currentRate = 1;
           cmd("setVolume", [100]);
           if (audioConfirmed) cmd("unMute"); else cmd("mute");
           return waitFor(function(){
@@ -1901,6 +2088,7 @@
   function failPlayback(reason){
     cancelHaiFx(true);
     exitTheater();
+    clearResync();
     clearFireTimers();
     stopDriftLoop();
     playerReloading = false;
@@ -1920,6 +2108,7 @@
   }
   function fire(){
     if (state !== "armed" && state !== "arming") return;
+    clearResync();
     clearFireTimers();
     if (fireCheckTimer != null) { clearTimeout(fireCheckTimer); fireCheckTimer = null; }
     state = "firing";
@@ -1941,8 +2130,10 @@
       updateButtons();
       return;
     }
-    if (ideal > 0.35) cmd("seekTo", [ideal, true]);
+    if (ideal > 0.15) cmd("seekTo", [ideal, true]);
     else if (ideal < -0.05) cmd("seekTo", [0, true]);
+    cmd("setPlaybackRate", [1]);
+    currentRate = 1;
     cmd("setVolume", [100]);
     if (audioConfirmed) cmd("unMute");
     cmd("playVideo");
@@ -2006,7 +2197,7 @@
     playerReloading = false;
     state = "playing";
     scheduleHaiFx();
-    startDriftLoop();
+    startDriftLoop(120); // 開始直後に実位置を測ってすぐ寄せる
     stage.classList.add("is-playing");
     var drift = driftMs();
     log("再生開始を確認" + (drift == null ? "" : "（ズレ " + signedMs(drift) + "）"));
@@ -2035,6 +2226,7 @@
   function finishPlayback(){
     cancelHaiFx(false); // 出ている演出は最後まで見せて自動で消す
     exitTheater();
+    clearResync();
     clearFireTimers();
     stopDriftLoop();
     if (mode === "test" && currentTestRecorded) {
@@ -2058,50 +2250,75 @@
   }
 
   // drift correction + position readouts（再生中だけ回す）
+  // 50ms級のズレから補正する。小さいズレは速度パルス（実効0.95〜1.05倍）、
+  // 大きいズレだけシーク。開始直後は250ms間隔で測ってすぐ寄せる。
   var driftTimer = null;
-  function startDriftLoop(){
+  var ratePulseTimer = null;
+  var ratePulseUntil = 0;
+  var lastSeekAt = 0;
+  function clearRatePulse(restore){
+    if (ratePulseTimer != null) { clearTimeout(ratePulseTimer); ratePulseTimer = null; }
+    ratePulseUntil = 0;
+    if (restore && currentRate !== 1) {
+      cmd("setPlaybackRate", [1]);
+      currentRate = 1;
+      updateCorrectReadout();
+    }
+  }
+  function startDriftLoop(delayMs){
     if (driftTimer != null) return;
-    driftTimer = setTimeout(driftTick, 500);
+    driftTimer = setTimeout(driftTick, isFiniteNumber(delayMs) ? delayMs : 250);
   }
   function stopDriftLoop(){
     if (driftTimer != null) { clearTimeout(driftTimer); driftTimer = null; }
+    clearRatePulse(false);
+  }
+  function applyDriftCorrection(d){
+    var now = performance.now();
+    if (now < ratePulseUntil) return; // パルス中は重ねない
+    var elapsedSec = (correctedNow() - targetEpoch) / 1000;
+    var phase = elapsedSec < 4 ? "initial" : "playing";
+    var msToHai = targetEpoch + HAI_OFFSET_MS - correctedNow();
+    var plan = planDriftCorrection(d, phase, msToHai);
+    if (plan.action === "seek") {
+      if (now - lastSeekAt < 2500) return;
+      clearRatePulse(true);
+      var ideal = Math.max(0, (correctedNow() - targetEpoch) / 1000);
+      cmd("seekTo", [ideal, true]);
+      corrections++;
+      lastSeekAt = now;
+      lastCorrectAt = now;
+      log("ズレ " + signedMs(d) + " → 位置を合わせ直しました");
+    } else if (plan.action === "rate") {
+      if (now - lastCorrectAt < 700 || now - lastSeekAt < 1500) return;
+      cmd("setPlaybackRate", [plan.pulseRate]);
+      currentRate = plan.pulseRate;
+      corrections++;
+      lastCorrectAt = now;
+      ratePulseUntil = now + plan.pulseMs;
+      if (ratePulseTimer != null) clearTimeout(ratePulseTimer);
+      ratePulseTimer = setTimeout(function(){
+        ratePulseTimer = null;
+        ratePulseUntil = 0;
+        if (state === "playing" && currentRate !== 1) {
+          cmd("setPlaybackRate", [1]);
+          currentRate = 1;
+          updateCorrectReadout();
+        }
+      }, plan.pulseMs);
+      log("ズレ " + signedMs(d) + " → 実効" + plan.effectiveRate +
+        "倍で寄せます");
+    } else if (currentRate !== 1 && now >= ratePulseUntil) {
+      clearRatePulse(true);
+    }
+    updateCorrectReadout();
   }
   function driftTick(){
     driftTimer = null;
     if (state !== "playing" && state !== "firing" && state !== "manual-playing") return;
-    if (state === "playing" && info.playerState === 1 && infoAgeMs() < 2000) {
+    if (state === "playing" && info.playerState === 1 && infoAgeMs() < 800) {
       var d = driftMs();
-      if (d != null) {
-        var now = performance.now();
-        if (Math.abs(d) > 1200 && now - lastCorrectAt > 2500) {
-          var ideal = (correctedNow() - targetEpoch) / 1000;
-          cmd("seekTo", [Math.max(0, ideal), true]);
-          if (currentRate !== 1) {
-            cmd("setPlaybackRate", [1]);
-            currentRate = 1;
-          }
-          corrections++;
-          lastCorrectAt = now;
-          log("ズレ " + signedMs(d) + " → 位置を合わせ直しました");
-        } else if (d < -180 && currentRate !== 1.25 && now - lastCorrectAt > 1200) {
-          cmd("setPlaybackRate", [1.25]);
-          currentRate = 1.25;
-          corrections++;
-          lastCorrectAt = now;
-          log("ズレ " + signedMs(d) + " → 少し速めて追いつきます");
-        } else if (d > 180 && currentRate !== 0.75 && now - lastCorrectAt > 1200) {
-          cmd("setPlaybackRate", [0.75]);
-          currentRate = 0.75;
-          corrections++;
-          lastCorrectAt = now;
-          log("ズレ " + signedMs(d) + " → 少し遅らせます");
-        } else if (Math.abs(d) <= 90 && currentRate !== 1) {
-          cmd("setPlaybackRate", [1]);
-          currentRate = 1;
-          log("ズレ解消。通常速度に戻しました");
-        }
-        updateCorrectReadout();
-      }
+      if (d != null) applyDriftCorrection(d);
     }
     if ((state === "playing" || state === "firing") &&
         info.atPerf > 0 && infoAgeMs() > 3000 && !staleLogged) {
@@ -2110,24 +2327,70 @@
       handshake();
       ensureHandshakeTimer();
     }
-
     var p = estimatedPos();
     if ((state === "playing" || state === "firing") && p != null && infoAgeMs() < 3000) {
       var idealPos = (correctedNow() - targetEpoch) / 1000;
       els["ro-pos"].textContent = p.toFixed(2) + "秒 / " + idealPos.toFixed(2) + "秒";
       var dr = (p - idealPos) * 1000;
-      var label = Math.abs(dr) <= 90 ? "ほぼ一致" : (dr > 0 ? "進みすぎ" : "遅れ");
+      var label = Math.abs(dr) <= 50 ? "ほぼ一致" : (dr > 0 ? "進みすぎ" : "遅れ");
       els["ro-drift"].textContent = signedMs(dr) + "（" + label + "）";
-      els["ro-drift"].className = "v " + (Math.abs(dr) <= 180 ? "good" : "bad");
+      els["ro-drift"].className = "v " + (Math.abs(dr) <= 90 ? "good" : "bad");
     } else if (p != null) {
       els["ro-pos"].textContent = p.toFixed(2) + "秒 / —";
       els["ro-drift"].textContent = "—";
       els["ro-drift"].className = "v";
     }
     updatePlayerReadout();
-    driftTimer = setTimeout(driftTick, state === "manual-playing" ? 1000 : 500);
+    // 開始直後（発火から12秒）は細かく、それ以降は500ms間隔（低スペック配慮）
+    var sinceTarget = correctedNow() - targetEpoch;
+    var interval = state === "manual-playing" ? 1000
+      : sinceTarget < 12000 ? 250 : 500;
+    driftTimer = setTimeout(driftTick, interval);
   }
 
+  // 長く予約待ちした場合は発火前に無音で温め直し、バッファを確保する。
+  // 発火が近づいたら何もしない（直前の乱れを避ける）。
+  function rewarmPlayer(){
+    if (rewarming || state !== "armed" || !playerReady) return;
+    if (targetEpoch - correctedNow() < 14000) return;
+    rewarming = true;
+    var token = prepToken;
+    prepMeasuring = true;
+    cmd("mute");
+    cmd("setVolume", [0]);
+    cmd("seekTo", [0, true]);
+    cmd("playVideo");
+    waitFor(function(){
+      var pos = estimatedPos();
+      return info.playerState === 1 && pos != null && pos >= 1.2;
+    }, 3000, token).then(function(){
+      rewarming = false;
+      if (token !== prepToken || state !== "armed") return; // 発火済みなら触らない
+      prepMeasuring = false;
+      cmd("pauseVideo");
+      cmd("seekTo", [0, true]);
+      cmd("setPlaybackRate", [1]);
+      currentRate = 1;
+      cmd("setVolume", [100]);
+      if (audioConfirmed) cmd("unMute");
+      lastWarmAt = performance.now();
+      log("発火前に無音で温め直しました（バッファ確保）");
+    });
+  }
+  function preFireCheck(){
+    if (preFireChecked || state !== "armed") return;
+    var remain = targetEpoch - correctedNow();
+    if (remain > 4500 || remain < 1800) return;
+    preFireChecked = true;
+    if (!playerReady) return;
+    cmd("pauseVideo");
+    cmd("seekTo", [0, true]);
+    cmd("setPlaybackRate", [1]);
+    currentRate = 1;
+    cmd("setVolume", [100]);
+    if (audioConfirmed) cmd("unMute");
+    log("発火直前チェック: 位置0・通常速度・音量を整えました");
+  }
   // scheduler（予約中だけ。発火が近づくほど細かく、遠い間は粗く）
   var fireCheckTimer = null;
   function scheduleFireCheck(){
@@ -2149,6 +2412,14 @@
       }
       remainMs = 100;
     }
+    if (prepDone && state === "armed") {
+      var remainTarget = targetEpoch - now;
+      if (remainTarget <= 35000 && remainTarget > 14000 &&
+          performance.now() - lastWarmAt > 90000) {
+        rewarmPlayer();
+      }
+      preFireCheck();
+    }
     var delay = remainMs > 5000 ? 1000
       : remainMs > 1000 ? 250
       : remainMs > 200 ? 50
@@ -2160,6 +2431,11 @@
   function arm(m, haiEpoch){
     cancelHaiFx(true);
     exitTheater();
+    clearResync();
+    syncHistory = [];
+    clockDriftPpm = 0;
+    preFireChecked = false;
+    lastWarmAt = 0;
     prepToken++;
     var token = prepToken;
     clearFireTimers();
@@ -2256,6 +2532,7 @@
       if (token !== prepToken) return;
       prepDone = true;
       prepMeasuring = false;
+      lastWarmAt = performance.now();
       scheduleFireCheck();
       if (state === "arming") {
         state = "armed";
@@ -2272,6 +2549,7 @@
           prepWarning ? "動画を一度タップしておくと確実です。" : "",
           warnings.length ? "warn" : "ok");
         log("準備完了。発火待ち");
+        scheduleResync(); // 予約中は定期再同期＋時計ドリフト補正
       }
       updateButtons();
     }).catch(function(){
@@ -2285,6 +2563,7 @@
           "時刻同期または遅れ実測を完了できませんでしたが、予約時刻の発火は続けます。",
           "動画を一度タップして再生・一時停止しておいてください。", "warn");
         log("準備処理で例外。発火は継続");
+        scheduleResync();
       }
       updateButtons();
     });
@@ -2354,6 +2633,7 @@
   els["btn-now"].addEventListener("click", function(){
     cancelHaiFx(true);
     exitTheater();
+    clearResync();
     prepToken++;
     clearFireTimers();
     if (fireCheckTimer != null) { clearTimeout(fireCheckTimer); fireCheckTimer = null; }
@@ -2399,6 +2679,7 @@
   els["btn-stop"].addEventListener("click", function(){
     cancelHaiFx(true);
     exitTheater();
+    clearResync();
     prepToken++;
     clearFireTimers();
     if (fireCheckTimer != null) { clearTimeout(fireCheckTimer); fireCheckTimer = null; }
@@ -2652,6 +2933,7 @@
   }
   updateLatencyReadout();
   updateCorrectReadout();
+  updateSyncErrorReadout();
   updatePlayerReadout();
   updateButtons();
   render();
