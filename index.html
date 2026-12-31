@@ -72,6 +72,29 @@
   .frame iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; }
   .video-cap{ font-size:12.5px; color:var(--dim); margin-top:8px; line-height:1.6; }
 
+  /* テストモードは折りたたみの中。本番2ボタンを邪魔しない */
+  #timed-details{ margin-top:14px; }
+  .timed-body{ padding:2px 2px 6px; }
+  .timed-desc{ font-size:13.5px; line-height:1.7; color:var(--dim); margin:0 0 14px; }
+  .timed-row{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .timed-label{ font-size:15px; font-weight:700; }
+  #timed-input{
+    flex:1 1 170px; min-height:56px; padding:8px 14px; border-radius:6px;
+    background:var(--panel); color:var(--ink); border:1px solid var(--line);
+    font-family:var(--mono); font-size:22px; font-variant-numeric:tabular-nums;
+  }
+  .timed-quick{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .timed-quick button, #btn-timed-reserve{
+    font-family:var(--sans); cursor:pointer; border-radius:6px; min-height:56px; width:100%;
+    background:transparent; color:var(--ink); border:1px solid var(--line);
+    font-size:15px; font-weight:700; text-align:center; padding:10px;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  #btn-timed-reserve{ margin-top:10px; border-color:var(--dim); }
+  .timed-hint{ font-size:14px; line-height:1.6; color:var(--warn); margin:12px 2px 0; }
+  .timed-hint:empty{ display:none; }
+  .timed-hint.ok{ color:var(--ok); }
+
   details{ margin-top:22px; border-top:1px solid var(--line); }
   summary{
     cursor:pointer; padding:16px 2px; font-size:15px; font-weight:700; color:var(--dim);
@@ -96,6 +119,18 @@
   .learn-reset{ margin-top:10px; }
   .learn-reset button{ color:var(--dim); }
   .learn-reset button.armed{ color:var(--warn); border-color:var(--warn); }
+  .learn-io{ margin-top:20px; }
+  .learn-io label{ display:block; font-size:14px; font-weight:700; color:var(--dim); margin-bottom:8px; }
+  .learn-note{ font-size:13px; line-height:1.65; color:var(--dim); margin:0 0 10px; }
+  .learn-note.warn{ color:var(--warn); }
+  .learn-note.ok{ color:var(--ok); }
+  .learn-note:empty{ display:none; }
+  #learn-io-text{
+    width:100%; padding:10px 12px; border-radius:6px; resize:vertical;
+    background:var(--panel); color:var(--ink); border:1px solid var(--line);
+    font-family:var(--mono); font-size:12px; line-height:1.5; word-break:break-all;
+  }
+  .learn-io .buttons2{ margin-top:10px; }
   .notes{ margin-top:18px; font-size:13.5px; line-height:1.8; color:var(--dim); }
   .notes ol{ margin:0; padding-left:1.35em; }
   .notes .warnline{ color:var(--warn); }
@@ -116,6 +151,23 @@
     <button id="btn-main" type="button" class="dimmed"><span class="t" id="btn-main-title">2. 本番</span><span class="s">午後11時58分54秒に自動再生</span></button>
   </div>
   <p class="recommend" id="recommend-main">本番の前に試験再生が推奨です（未実施でも本番は止めません）。</p>
+
+  <details id="timed-details">
+    <summary>テストモード（時刻を指定して「ハイ！」）</summary>
+    <div class="timed-body">
+      <p class="timed-desc">指定した時刻に「ハイ！」が来るよう、66秒前に自動再生を予約します（再生命令は学習した遅れの分だけさらに前倒し）。本番と同じ時刻同期・遅れ学習・ズレ補正を使い、結果も学習します。準備のため、指定時刻まで約1分半以上必要です。</p>
+      <div class="timed-row">
+        <label class="timed-label" for="timed-input">「ハイ！」の時刻</label>
+        <input id="timed-input" type="time" step="1">
+      </div>
+      <div class="timed-quick">
+        <button id="btn-timed-2" type="button">2分後に「ハイ！」</button>
+        <button id="btn-timed-5" type="button">5分後に「ハイ！」</button>
+      </div>
+      <button id="btn-timed-reserve" type="button">この時刻で予約</button>
+      <p class="timed-hint" id="timed-hint" aria-live="polite"></p>
+    </div>
+  </details>
 
   <div id="status" aria-live="polite">
     <strong id="status-title">「1. 試験再生」を押してください。</strong>
@@ -153,13 +205,23 @@
       <button id="btn-stop" type="button">止める・リセット</button>
     </div>
     <div class="learn-reset"><button id="btn-reset-learning" type="button">学習データをリセット</button></div>
+    <div class="learn-io">
+      <label for="learn-io-text">学習データの書き出し／読み込み</label>
+      <p class="learn-note" id="learn-storage-note"></p>
+      <textarea id="learn-io-text" rows="4" spellcheck="false" placeholder="書き出すとここにコピーできる文字列が出ます。読み込むときは文字列をここへ貼ってください"></textarea>
+      <div class="buttons2">
+        <button id="btn-learn-export" type="button">書き出してコピー</button>
+        <button id="btn-learn-import" type="button">貼った文字列を読み込む</button>
+      </div>
+      <p class="learn-note" id="learn-io-note" aria-live="polite"></p>
+    </div>
     <div class="notes">
       <ol>
-        <li>まず「1. 試験再生」で音が出るか確認してください。測った遅れ・時刻補正・ズレを学習し、本番の初期値に使います。繰り返すと中央値で安定し、異常値は捨てます。</li>
+        <li>まず「1. 試験再生」で音が出るか確認してください。測った遅れ・時刻補正・ズレを学習し、本番の初期値に使います。繰り返すと中央値で安定し、異常値は捨てます。時刻指定のテストモードでも同じ学習をします。</li>
         <li>本番は午後11時55分ごろに開き直し、「2. 本番」を押して待つだけです。画面は開いたままにしてください。</li>
         <li class="warnline">Bluetoothイヤホンは音が0.1〜0.3秒遅れます。本体スピーカーか有線がおすすめです。</li>
         <li>Web上のURLで開いてください。ファイル（file://）で直接開くとYouTubeエラー153で再生できないことがあります。</li>
-        <li>学習データはこの端末の中だけに保存し、外部へは送りません。時刻同期のため外部の時刻サービスへ接続しますが、個人情報は送りません。</li>
+        <li>学習データはこの端末の中だけに保存し、ページを開き直しても残って本番に使われます。外部へは送りません。念のため詳細から文字列として書き出し・読み込みもできます。時刻同期のため外部の時刻サービスへ接続しますが、個人情報は送りません。</li>
       </ol>
     </div>
     <div id="log" aria-label="動作ログ"></div>
@@ -185,13 +247,57 @@
   var VALID_PLAYER_STATES = { "-1":true, "0":true, "1":true, "2":true, "3":true, "5":true };
   var STATE_NAMES = { "-1":"未開始", "0":"終了", "1":"再生中", "2":"一時停止", "3":"バッファ中", "5":"待機" };
 
+  // === TIMED-CORE-START === (pure helpers; automated test extracts this block)
+  var TIMED_HAI_OFFSET_MS = 66000; // 再生開始から「ハイ！」まで
+  var TIMED_PREP_MS = 20000;       // 同期・遅れ実測に確保する準備時間（試験再生と同じ20秒）
+  // 目標時刻（「ハイ！」）から再生開始と再生命令（発火）を逆算する。
+  // 命令は学習した遅れの分だけ再生開始より前に送る。
+  function planTimedTest(haiEpoch, nowEpoch, latencyMs){
+    if (typeof haiEpoch !== "number" || !isFinite(haiEpoch) ||
+        typeof nowEpoch !== "number" || !isFinite(nowEpoch)) return null;
+    var latency = (typeof latencyMs === "number" && isFinite(latencyMs))
+      ? Math.max(0, Math.min(2500, Math.round(latencyMs))) : 350;
+    var startEpoch = haiEpoch - TIMED_HAI_OFFSET_MS;
+    var fireEpoch = startEpoch - latency;
+    var earliestHaiEpoch = nowEpoch + TIMED_HAI_OFFSET_MS + latency + TIMED_PREP_MS;
+    return {
+      ok: haiEpoch >= earliestHaiEpoch,
+      haiEpoch: haiEpoch,
+      startEpoch: startEpoch,
+      fireEpoch: fireEpoch,
+      latencyMs: latency,
+      earliestHaiEpoch: earliestHaiEpoch,
+      // 次に可能な時刻（読みやすいよう5秒単位へ切り上げ）
+      suggestedHaiEpoch: Math.ceil(earliestHaiEpoch / 5000) * 5000
+    };
+  }
+  // 時刻入力（HH:MM[:SS]、日本時間）を今日のepochにする。
+  // 6時間以上前の時刻は翌日として扱い（例: 23:59に00:01を指定）、
+  // 直近に過ぎた時刻はそのまま返して「近すぎる／過ぎている」警告に回す。
+  function haiEpochFromTimeInput(value, nowEpoch){
+    if (typeof value !== "string" ||
+        typeof nowEpoch !== "number" || !isFinite(nowEpoch)) return null;
+    var m = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+    if (!m) return null;
+    var h = Number(m[1]), mi = Number(m[2]), s = m[3] ? Number(m[3]) : 0;
+    if (h > 23 || mi > 59 || s > 59) return null;
+    var jst = new Date(nowEpoch + 9 * 3600 * 1000);
+    var candidate = Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(),
+      jst.getUTCDate(), h, mi, s) - 9 * 3600 * 1000;
+    if (candidate <= nowEpoch - 6 * 3600 * 1000) candidate += 24 * 3600 * 1000;
+    return candidate;
+  }
+  // === TIMED-CORE-END ===
+
   var ids = [
     "player","stage",
     "cd-label","clock-source","now-jst","countdown","cd-main","cd-frac",
     "target-label","hai-label","btn-test","btn-main","btn-test-title","btn-main-title","btn-now","btn-stop",
     "status","status-title","status-body","status-next",
     "ro-sync","ro-sync-quality","ro-latency","ro-pos","ro-drift","ro-correct",
-    "ro-player","ro-wake","ro-learned","recommend-main","btn-reset-learning","log"
+    "ro-player","ro-wake","ro-learned","recommend-main","btn-reset-learning","log",
+    "timed-details","timed-input","btn-timed-2","btn-timed-5","btn-timed-reserve","timed-hint",
+    "learn-storage-note","learn-io-text","btn-learn-export","btn-learn-import","learn-io-note"
   ];
   var els = {};
   ids.forEach(function(id){ els[id] = document.getElementById(id); });
@@ -216,10 +322,18 @@
     var d = new Date(epoch + 9 * 3600 * 1000);
     return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" + pad(d.getUTCSeconds());
   }
+  function fmtDateTime(epoch){
+    var d = new Date(epoch + 9 * 3600 * 1000);
+    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" +
+      pad(d.getUTCDate()) + " " + fmtClock(epoch);
+  }
 
   // ---------- state ----------
   var state = "idle"; // idle | arming | armed | firing | playing | manual-playing
   var mode = null;    // test | main | null
+  var testKind = null; // quick（20秒後）| timed（時刻指定テストモード）| null
+  var haiTargetEpoch = null; // テストモードで指定された「ハイ！」の時刻
+  var suggestedHaiEpoch = null; // 近すぎたときに提案した次に可能な時刻
   var targetEpoch = MAIN_TARGET;
   var latencyMs = 350;
   var latencyMeasured = false;
@@ -246,11 +360,14 @@
 
   // ---------- learning from test runs ----------
   // === LEARNING-CORE-START === (pure helpers; automated test extracts this block)
+  // 保存キーは固定。形式のバージョンが上がってもこのキーへ移行して引き継ぐ。
+  // 更新時に学習データを消す処理は入れない（消すのはユーザーの明示リセットのみ）。
   var LEARN_KEY = "ultra-soul-learning-v1";
+  var LEARN_FORMAT_VERSION = 2;
   function emptyLearn(){
-    return { v:1, testCount:0, successCount:0, failureCount:0,
+    return { v:LEARN_FORMAT_VERSION, testCount:0, successCount:0, failureCount:0,
       latencySamples:[], syncSamples:[], driftSamples:[], effectiveSamples:[],
-      correctionSamples:[], lastTestAt:null, lastResult:null };
+      correctionSamples:[], lastTestAt:null, lastUpdatedAt:null, lastResult:null };
   }
   function cleanSamples(arr, lo, hi){
     if (!Array.isArray(arr)) return [];
@@ -261,22 +378,122 @@
   function cleanCount(v){
     return (Number.isInteger(v) && v >= 0 && v <= 100000) ? v : 0;
   }
+  function firstNumber(raw, keys){
+    for (var i = 0; i < keys.length; i++) {
+      var v = raw[keys[i]];
+      if (typeof v === "number" && isFinite(v)) return v;
+    }
+    return null;
+  }
+  function cleanEpoch(v){
+    if (typeof v === "number" && isFinite(v) && v > 0) return Math.round(v);
+    if (typeof v === "string" && v.length <= 64) {
+      var parsed = Date.parse(v);
+      if (isFinite(parsed) && parsed > 0) return parsed;
+    }
+    return null;
+  }
+  // 現行形式(v2)も旧形式(v1や単一値だけの形式)も読み込み、新形式へ移行する。
+  // 旧形式の値は捨てず、サンプル配列や回数へ引き継ぐ。
   function sanitizeLearn(raw){
     var d = emptyLearn();
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return d;
-    d.testCount = cleanCount(raw.testCount);
-    d.successCount = cleanCount(raw.successCount);
-    d.failureCount = cleanCount(raw.failureCount);
+    // 書き出し形式で包まれていたら中身を取り出す
+    if (raw.data && typeof raw.data === "object" && !Array.isArray(raw.data) &&
+        (raw.kind === "learning" || raw.app === "ultra-soul")) {
+      raw = raw.data;
+    }
+    d.testCount = cleanCount(firstNumber(raw, ["testCount", "count", "runs", "trials"]));
+    d.successCount = cleanCount(firstNumber(raw, ["successCount", "success", "okCount"]));
+    d.failureCount = cleanCount(firstNumber(raw, ["failureCount", "failure", "failCount"]));
     d.latencySamples = cleanSamples(raw.latencySamples, 0, 2500);
     d.syncSamples = cleanSamples(raw.syncSamples, -600000, 600000);
     d.driftSamples = cleanSamples(raw.driftSamples, -3000, 3000);
     d.effectiveSamples = cleanSamples(raw.effectiveSamples, 0, 2500);
     d.correctionSamples = cleanSamples(raw.correctionSamples, 0, 1000);
-    d.lastTestAt = (typeof raw.lastTestAt === "number" && isFinite(raw.lastTestAt))
-      ? raw.lastTestAt : null;
+    // 旧形式: サンプルが {latency, drift, sync} の配列だった場合
+    if (Array.isArray(raw.samples)) {
+      raw.samples.slice(-10).forEach(function(s){
+        if (!s || typeof s !== "object") return;
+        var la = firstNumber(s, ["latency", "latencyMs", "delayMs"]);
+        var ef = firstNumber(s, ["effective", "effectiveLatency", "effectiveLatencyMs"]);
+        var dr = firstNumber(s, ["drift", "driftMs"]);
+        var sy = firstNumber(s, ["sync", "syncOffset", "syncOffsetMs"]);
+        if (la != null && la >= 0 && la <= 2500) d.latencySamples.push(Math.round(la));
+        if (ef != null && ef >= 0 && ef <= 2500) d.effectiveSamples.push(Math.round(ef));
+        if (dr != null && dr >= -3000 && dr <= 3000) d.driftSamples.push(Math.round(dr));
+        if (sy != null && sy >= -600000 && sy <= 600000) d.syncSamples.push(Math.round(sy));
+      });
+      d.latencySamples = d.latencySamples.slice(-10);
+      d.effectiveSamples = d.effectiveSamples.slice(-10);
+      d.driftSamples = d.driftSamples.slice(-10);
+      d.syncSamples = d.syncSamples.slice(-10);
+    }
+    // 旧形式: 単一値だけ保存されていた場合は1件のサンプルとして引き継ぐ
+    var scalarLatency = firstNumber(raw, ["latencyMs", "latency", "delayMs", "rawLatency"]);
+    var scalarEffective = firstNumber(raw,
+      ["effectiveLatencyMs", "effectiveLatency", "effectiveMs"]);
+    var scalarDrift = firstNumber(raw, ["driftMs", "drift"]);
+    var scalarSync = firstNumber(raw, ["syncOffsetMs", "syncOffset", "syncMs"]);
+    var scalarBias = firstNumber(raw, ["driftCorrectionMs", "biasMs", "correctionMs"]);
+    if (!d.latencySamples.length && scalarLatency != null &&
+        scalarLatency >= 0 && scalarLatency <= 2500) {
+      d.latencySamples = [Math.round(scalarLatency)];
+    }
+    if (!d.effectiveSamples.length && scalarEffective != null &&
+        scalarEffective >= 0 && scalarEffective <= 2500) {
+      d.effectiveSamples = [Math.round(scalarEffective)];
+    }
+    if (!d.effectiveSamples.length && scalarLatency != null && scalarBias != null) {
+      var derived = scalarLatency + scalarBias;
+      if (derived >= 0 && derived <= 2500) d.effectiveSamples = [Math.round(derived)];
+    }
+    if (!d.driftSamples.length && scalarDrift != null &&
+        scalarDrift >= -3000 && scalarDrift <= 3000) {
+      d.driftSamples = [Math.round(scalarDrift)];
+    }
+    if (!d.syncSamples.length && scalarSync != null &&
+        scalarSync >= -600000 && scalarSync <= 600000) {
+      d.syncSamples = [Math.round(scalarSync)];
+    }
+    // 回数が欠けていても、残っている値から分かる範囲で補う
+    if (!d.successCount && d.effectiveSamples.length) {
+      d.successCount = d.testCount
+        ? Math.min(d.testCount, d.effectiveSamples.length)
+        : d.effectiveSamples.length;
+    }
+    if (!d.testCount && (d.successCount || d.failureCount)) {
+      d.testCount = d.successCount + d.failureCount;
+    }
+    d.lastTestAt = cleanEpoch(raw.lastTestAt != null ? raw.lastTestAt : raw.lastRunAt);
+    d.lastUpdatedAt = cleanEpoch(
+      raw.lastUpdatedAt != null ? raw.lastUpdatedAt
+        : (raw.updatedAt != null ? raw.updatedAt : d.lastTestAt));
+    if (d.lastTestAt == null) d.lastTestAt = d.lastUpdatedAt;
     d.lastResult = (raw.lastResult === "success" || raw.lastResult === "failure")
       ? raw.lastResult : null;
     return d;
+  }
+  function makeLearningExport(data, exportedAtEpoch){
+    return JSON.stringify({
+      app: "ultra-soul", kind: "learning", v: LEARN_FORMAT_VERSION,
+      exportedAt: cleanEpoch(exportedAtEpoch),
+      data: sanitizeLearn(data)
+    });
+  }
+  function parseLearningImport(text){
+    if (typeof text !== "string") return null;
+    var trimmed = text.trim();
+    if (!trimmed || trimmed.length > 20000) return null;
+    var raw;
+    try { raw = JSON.parse(trimmed); } catch (e) { return null; }
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    if (raw.kind != null && raw.kind !== "learning") return null;
+    if (raw.app != null && raw.app !== "ultra-soul") return null;
+    var d = sanitizeLearn(raw);
+    var hasValues = d.testCount > 0 || d.effectiveSamples.length > 0 ||
+      d.latencySamples.length > 0;
+    return hasValues ? d : null;
   }
   function medianOf(arr){
     if (!arr || !arr.length) return null;
@@ -319,31 +536,66 @@
   var learnData = emptyLearn();
   var learnStorageOk = false;
   var learnMemoryOnly = false;
+  var learnCorrupt = false;   // 保存データを読み取れない（元のデータは消さない）
+  var learnMigrated = false;  // 旧形式を読み込んだので新形式で保存し直す
+  var learnSaveWarned = false;
   function loadLearn(){
+    var raw = null;
     try {
-      var raw = window.localStorage.getItem(LEARN_KEY);
+      raw = window.localStorage.getItem(LEARN_KEY);
+      // 書き込みできるかも確認する（読めても保存できない環境がある）
+      window.localStorage.setItem(LEARN_KEY + ":probe", "1");
+      window.localStorage.removeItem(LEARN_KEY + ":probe");
       learnStorageOk = true;
-      if (raw) {
-        if (typeof raw === "string" && raw.length <= 20000) {
-          learnData = sanitizeLearn(JSON.parse(raw));
-        }
-      }
     } catch (e) {
       learnStorageOk = false;
       learnMemoryOnly = true; // 使えない環境ではこの画面を開いている間だけ保持
+      return;
+    }
+    if (!raw) return;
+    if (typeof raw !== "string" || raw.length > 20000) {
+      learnCorrupt = true; // 消さずに残し、警告だけ出す
+      return;
+    }
+    var parsed;
+    try { parsed = JSON.parse(raw); }
+    catch (e) {
+      learnCorrupt = true; // 消さずに残し、警告だけ出す
+      return;
+    }
+    learnData = sanitizeLearn(parsed); // 旧形式はここで新形式へ移行される
+    var inner = (parsed && typeof parsed === "object" && parsed.data &&
+      typeof parsed.data === "object") ? parsed.data : parsed;
+    if (!inner || inner.v !== LEARN_FORMAT_VERSION ||
+        inner.lastUpdatedAt == null) {
+      learnMigrated = true;
     }
   }
   function saveLearn(){
+    var saved = false;
     if (!learnMemoryOnly) {
       try {
-        window.localStorage.setItem(LEARN_KEY, JSON.stringify(learnData));
-        learnStorageOk = true;
+        var serialized = JSON.stringify(learnData);
+        window.localStorage.setItem(LEARN_KEY, serialized);
+        // 書き込めたか読み戻して確かめる
+        saved = window.localStorage.getItem(LEARN_KEY) === serialized;
+        learnStorageOk = saved;
+        if (saved) learnCorrupt = false;
       } catch (e) {
+        saved = false;
         learnStorageOk = false;
+      }
+      if (!saved) {
         learnMemoryOnly = true;
+        if (!learnSaveWarned) {
+          learnSaveWarned = true;
+          log("警告: 学習データを保存できませんでした。この画面を閉じると消えます。" +
+            "詳細の書き出しで文字列を控えてください");
+        }
       }
     }
     updateLearnedUI();
+    return saved;
   }
   function hasLearned(){
     return learnData.successCount > 0 &&
@@ -364,10 +616,31 @@
     els["btn-test-title"].textContent = learned ? "1. 試験再生 ✓済み" : "1. 試験再生";
     els["btn-main-title"].textContent = learned ? "2. 本番（次はこれ）" : "2. 本番";
     var el = els["ro-learned"];
+    var updatedAt = learnData.lastUpdatedAt || learnData.lastTestAt;
+    var updatedText = updatedAt ? "・最終更新 " + fmtDateTime(updatedAt) : "";
+    var note = els["learn-storage-note"];
+    if (learnMemoryOnly) {
+      note.textContent = "警告: この環境では学習データを保存できません。" +
+        "ページを閉じると消えるため、下の書き出しで文字列を控えてください。";
+      note.className = "learn-note warn";
+    } else if (learnCorrupt) {
+      note.textContent = "警告: 保存されていた学習データを読み取れませんでした。" +
+        "元のデータは消していません。書き出し文字列があれば下から読み込んでください。";
+      note.className = "learn-note warn";
+    } else if (learnData.testCount > 0) {
+      note.textContent = "学習データはこの端末に保存されています（" +
+        learnData.testCount + "回分）。ページを開き直しても本番に使われます。" +
+        (updatedAt ? "最終更新: " + fmtDateTime(updatedAt) : "");
+      note.className = "learn-note ok";
+    } else {
+      note.textContent = "学習データはこの端末に保存され、" +
+        "ページを開き直しても本番に使われます。";
+      note.className = "learn-note";
+    }
     if (hasLearned()) {
       el.textContent = learnedSummary() + "・成功" + learnData.successCount +
-        "/失敗" + learnData.failureCount +
-        (learnMemoryOnly ? "・この画面内のみ保持" : "・端末内のみ");
+        "/失敗" + learnData.failureCount + updatedText +
+        (learnMemoryOnly ? "・この画面内のみ保持" : "・端末内に保存済み");
       el.className = "v good";
       els["recommend-main"].className = "recommend small done";
       els["recommend-main"].textContent = learnedSummary() + "。次は「2. 本番」です。";
@@ -416,6 +689,7 @@
     currentTestRecorded = true;
     learnData.testCount++;
     learnData.lastTestAt = Date.now();
+    learnData.lastUpdatedAt = learnData.lastTestAt;
     learnData.lastResult = success ? "success" : "failure";
     if (success) learnData.successCount++; else learnData.failureCount++;
     if (rawLatencyThisRun != null) {
@@ -457,6 +731,9 @@
     var busy = (state === "arming" || state === "armed" || state === "firing");
     els["btn-test"].disabled = busy;
     els["btn-main"].disabled = busy;
+    els["btn-timed-2"].disabled = busy;
+    els["btn-timed-5"].disabled = busy;
+    els["btn-timed-reserve"].disabled = busy;
   }
   function updateLatencyReadout(){
     var el = els["ro-latency"];
@@ -1119,7 +1396,10 @@
     var learnedNote = (mode === "test")
       ? recordTestResult(false, null) : "";
     setStatus("自動再生できませんでした。",
-      reason + "。" + (mode === "test" ? "もう一度「1. 試験再生」をどうぞ。" : ""),
+      reason + "。" + (mode === "test"
+        ? (testKind === "timed" ? "もう一度テストモードか「1. 試験再生」をどうぞ。"
+                                : "もう一度「1. 試験再生」をどうぞ。")
+        : ""),
       "動画の再生ボタンを今すぐタップしてください。次回は動画を一度タップしてから予約してください。",
       "warn");
     log("自動再生失敗: " + reason);
@@ -1204,7 +1484,9 @@
     var drift = driftMs();
     log("再生開始を確認" + (drift == null ? "" : "（ズレ " + signedMs(drift) + "）"));
     var learnedNote = (mode === "test") ? recordTestResult(true, drift) : "";
-    setStatus(mode === "test" ? "再生中・学習済み" : "再生中",
+    setStatus(mode === "test"
+        ? (testKind === "timed" ? "再生中（テストモード）・学習済み" : "再生中・学習済み")
+        : "再生中",
       "「ハイッ！」まであと約" +
         Math.max(0, Math.round((targetEpoch + HAI_OFFSET_MS - correctedNow()) / 1000)) +
         "秒。" + (learnedNote ? " 次は「2. 本番」です。" : ""),
@@ -1227,11 +1509,17 @@
     clearFireTimers();
     if (mode === "test" && currentTestRecorded) {
       pushSample(learnData.correctionSamples, corrections, 0, 1000, 1000);
+      learnData.lastUpdatedAt = Date.now();
       saveLearn();
     }
     state = "idle";
     mode = null;
+    testKind = null;
+    haiTargetEpoch = null;
     stage.classList.remove("is-playing");
+    els["cd-label"].textContent = "本番の再生開始まで";
+    els["target-label"].textContent = "2026-12-31 23:58:54";
+    els["hai-label"].textContent = "2027-01-01 00:00:00";
     setStatus("再生が終わりました。",
       hasLearned() ? learnedSummary() + "。次は「2. 本番」です。" : "「1. 試験再生」を押してください。",
       "", "ok");
@@ -1315,7 +1603,7 @@
   }, 8);
 
   // ---------- arm ----------
-  function arm(m){
+  function arm(m, haiEpoch){
     prepToken++;
     var token = prepToken;
     clearFireTimers();
@@ -1324,6 +1612,9 @@
       manualTimer = null;
     }
     mode = m;
+    haiTargetEpoch = (m === "test" && isFiniteNumber(haiEpoch)) ? haiEpoch : null;
+    testKind = haiTargetEpoch != null ? "timed" : (m === "test" ? "quick" : null);
+    var timed = testKind === "timed";
     state = "arming";
     prepDone = false;
     prepWarning = "";
@@ -1333,7 +1624,7 @@
     syncOkThisRun = false;
     currentTestRecorded = false;
     mainWithoutTest = (m === "main" && !hasLearned());
-    applyLearnedInitial(m === "main" ? "本番" : "試験");
+    applyLearnedInitial(m === "main" ? "本番" : (timed ? "テストモード" : "試験"));
     corrections = 0;
     currentRate = 1;
     errorReloaded = false;
@@ -1346,7 +1637,20 @@
 
     var pressDevice = Date.now();
     var syncBudget;
-    if (m === "test") {
+    if (timed) {
+      // 指定時刻に「ハイ！」: 再生開始は66秒前、命令は学習遅れ分さらに前倒し
+      targetEpoch = haiTargetEpoch - HAI_OFFSET_MS;
+      syncBudget = clamp(targetEpoch - correctedNow() - 12000, 1500, 12000);
+      els["cd-label"].textContent = "テスト再生の開始まで";
+      els["target-label"].textContent = fmtDateTime(targetEpoch) + "（テスト）";
+      els["hai-label"].textContent = fmtDateTime(haiTargetEpoch) + "（テストの「ハイ！」）";
+      setStatus("テストモードの準備中…",
+        fmtClock(haiTargetEpoch) + "に「ハイ！」が来るよう、" +
+          fmtClock(targetEpoch) + "に自動再生します。画面は開いたままに。", "", "");
+      log("テストモードを予約（「ハイ！」" + fmtClock(haiTargetEpoch) +
+        "／再生開始" + fmtClock(targetEpoch) +
+        "／命令は遅れ" + latencyMs + "ms分前倒し）");
+    } else if (m === "test") {
       targetEpoch = pressDevice + (syncOffsetMs || 0) + 20000;
       syncBudget = 7000;
       els["cd-label"].textContent = "試験再生の開始まで";
@@ -1384,7 +1688,8 @@
 
     syncTime(syncBudget).then(function(result){
       if (token !== prepToken) return null;
-      if (m === "test") targetEpoch = pressDevice + result.offset + 20000;
+      // テストモードは指定時刻が絶対なので同期後もずらさない
+      if (m === "test" && !timed) targetEpoch = pressDevice + result.offset + 20000;
       if (state !== "arming") return null;
       return measureLatency(token, targetEpoch - latencyMs);
     }).then(function(){
@@ -1425,11 +1730,73 @@
 
   els["btn-test"].addEventListener("click", function(){ arm("test"); });
   els["btn-main"].addEventListener("click", function(){ arm("main"); });
+
+  // ---------- テストモード（時刻指定） ----------
+  function setTimedHint(text, ok){
+    els["timed-hint"].textContent = text || "";
+    els["timed-hint"].className = "timed-hint" + (ok ? " ok" : "");
+  }
+  function reserveTimed(haiEpoch){
+    var plan = planTimedTest(haiEpoch, correctedNow(), latencyMs);
+    if (!plan) {
+      setTimedHint("時刻を読み取れませんでした。時刻を入れてください。", false);
+      return false;
+    }
+    if (!plan.ok) {
+      // 66秒＋準備時間が足りない。次に可能な時刻を提案し、入力欄へ入れておく
+      suggestedHaiEpoch = plan.suggestedHaiEpoch;
+      els["timed-input"].value = fmtClock(suggestedHaiEpoch);
+      setTimedHint("その時刻までは短すぎます（「ハイ！」まで66秒＋準備20秒が必要です）。" +
+        "次に可能なのは " + fmtClock(suggestedHaiEpoch) +
+        " です。そのまま「この時刻で予約」を押してください。", false);
+      setStatus("時刻が近すぎます。",
+        "66秒前から再生を始めるため、指定時刻まで約1分半以上必要です。",
+        "提案した " + fmtClock(suggestedHaiEpoch) +
+          " で予約するか、「2分後に「ハイ！」」を押してください。", "warn");
+      log("テストモード: 指定時刻が近すぎるため " +
+        fmtClock(suggestedHaiEpoch) + " を提案");
+      return false;
+    }
+    suggestedHaiEpoch = null;
+    setTimedHint(fmtClock(plan.haiEpoch) + "に「ハイ！」／再生開始 " +
+      fmtClock(plan.startEpoch) + "／再生命令は遅れ" + plan.latencyMs +
+      "ms分前倒し（準備で測り直すと少し変わります）。", true);
+    arm("test", plan.haiEpoch);
+    return true;
+  }
+  function reserveTimedAfterMinutes(minutes){
+    var haiEpoch = correctedNow() + minutes * 60000;
+    els["timed-input"].value = fmtClock(haiEpoch);
+    reserveTimed(haiEpoch);
+  }
+  els["btn-timed-2"].addEventListener("click", function(){ reserveTimedAfterMinutes(2); });
+  els["btn-timed-5"].addEventListener("click", function(){ reserveTimedAfterMinutes(5); });
+  els["btn-timed-reserve"].addEventListener("click", function(){
+    var value = els["timed-input"].value;
+    if (!value) {
+      setTimedHint("時刻を入れてください。手早く試すなら「2分後に「ハイ！」」が確実です。", false);
+      return;
+    }
+    // 提案した時刻（日付をまたぐ場合を含む）はそのまま使う
+    if (suggestedHaiEpoch != null && value === fmtClock(suggestedHaiEpoch) &&
+        suggestedHaiEpoch > correctedNow()) {
+      reserveTimed(suggestedHaiEpoch);
+      return;
+    }
+    var haiEpoch = haiEpochFromTimeInput(value, correctedNow());
+    if (haiEpoch == null) {
+      setTimedHint("時刻を読み取れませんでした。時・分・秒を入れてください。", false);
+      return;
+    }
+    reserveTimed(haiEpoch);
+  });
   els["btn-now"].addEventListener("click", function(){
     prepToken++;
     clearFireTimers();
     state = "idle";
     mode = null;
+    testKind = null;
+    haiTargetEpoch = null;
     prepDone = false;
     prepMeasuring = false;
     targetEpoch = correctedNow();
@@ -1466,6 +1833,8 @@
     }
     state = "idle";
     mode = null;
+    testKind = null;
+    haiTargetEpoch = null;
     prepDone = false;
     prepMeasuring = false;
     cmd("pauseVideo");
@@ -1530,7 +1899,8 @@
       if (haiIn > 0) {
         setCountdown("再生中", " ハイッまで " + (haiIn / 1000).toFixed(1) + "秒", true);
       } else if (-remain < HAI_OFFSET_MS + 30000) {
-        setCountdown("ハイッ！", " あけましておめでとう", true);
+        setCountdown("ハイッ！",
+          mode === "test" ? " 「ハイ！」の時刻です" : " あけましておめでとう", true);
       } else {
         setCountdown("--:--:--", ".-", true);
       }
@@ -1570,9 +1940,87 @@
     log("学習データをリセットしました");
   });
 
+  // 学習データの書き出し／読み込み（コピーできる文字列）
+  function setLearnIoNote(text, ok){
+    els["learn-io-note"].textContent = text || "";
+    els["learn-io-note"].className = "learn-note" + (ok ? " ok" : " warn");
+  }
+  els["btn-learn-export"].addEventListener("click", function(){
+    var text = makeLearningExport(learnData, Date.now());
+    var box = els["learn-io-text"];
+    box.value = text;
+    box.focus();
+    box.select();
+    var base = learnData.testCount > 0
+      ? "学習データ（" + learnData.testCount + "回分）を書き出しました。"
+      : "まだ学習データがありません（空のデータを書き出しました）。";
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(text).then(function(){
+        setLearnIoNote(base + "コピー済みです。メモなどに貼って保管してください。", true);
+      }).catch(function(){
+        setLearnIoNote(base + "自動コピーできなかったため、選択中の文字列を手でコピーしてください。", false);
+      });
+    } else {
+      setLearnIoNote(base + "選択中の文字列を手でコピーしてください。", false);
+    }
+    log("学習データを書き出しました（" + learnData.testCount + "回分）");
+  });
+  els["btn-learn-import"].addEventListener("click", function(){
+    var imported = parseLearningImport(els["learn-io-text"].value);
+    if (!imported) {
+      setLearnIoNote("読み込めませんでした。書き出した文字列をそのまま貼ってください。", false);
+      setStatus("学習データを読み込めませんでした。",
+        "文字列の形式が違うか、学習データが入っていません。",
+        "書き出した文字列をそのまま貼って、もう一度押してください。", "warn");
+      return;
+    }
+    learnData = imported;
+    var saved = saveLearn();
+    if (state === "idle") applyLearnedInitial("読み込み");
+    updateLatencyReadout();
+    setLearnIoNote("学習データ（" + learnData.testCount + "回分）を読み込みました。" +
+      (saved ? "この端末に保存済みです。"
+             : "警告: この環境では保存できないため、閉じると消えます。"),
+      saved);
+    setStatus("学習データを読み込みました（" + learnData.testCount + "回分）。",
+      learnedSummary() + "。本番の初期値に使います。",
+      saved ? "次は「2. 本番」です。" : "文字列を控えたままにしてください。",
+      saved ? "ok" : "warn");
+    log("学習データを読み込みました（" + learnData.testCount + "回分" +
+      (saved ? "・保存済み" : "・保存不可") + "）");
+  });
+
   loadLearn();
   updateLearnedUI();
+  if (learnMigrated && !learnMemoryOnly) {
+    // 旧形式を新形式へ引き継いで、同じ保存キーへ書き戻す（値は消さない）
+    if (saveLearn()) {
+      log("学習データを旧形式から新形式へ引き継ぎました（" +
+        learnData.testCount + "回分）");
+    }
+  }
   applyLearnedInitial("画面を開いた時");
+  if (hasLearned()) {
+    var openedUpdated = learnData.lastUpdatedAt || learnData.lastTestAt;
+    setStatus("学習済みデータがあります（" + learnData.testCount + "回分）。",
+      learnedSummary() + "。本番の初期値に使います。" +
+        (openedUpdated ? "最終更新: " + fmtDateTime(openedUpdated) + "。" : ""),
+      learnMemoryOnly
+        ? "警告: この環境では保存できないため、詳細から書き出して控えてください。"
+        : "次は「2. 本番」です。",
+      learnMemoryOnly ? "warn" : "ok");
+    log("学習済みデータを読み込みました（" + learnData.testCount + "回分）");
+  } else if (learnMemoryOnly) {
+    setStatus("「1. 試験再生」を押してください。",
+      "警告: この環境では学習データを保存できません。ページを閉じると消えます。",
+      "試験のあと、詳細の書き出しで文字列を控えてください。", "warn");
+    log("警告: 学習データを保存できない環境です");
+  } else if (learnCorrupt) {
+    setStatus("「1. 試験再生」を押してください。",
+      "保存されていた学習データを読み取れませんでした。元のデータは消していません。",
+      "書き出し文字列があれば、詳細から読み込んでください。", "warn");
+    log("警告: 保存されていた学習データを読み取れませんでした（元のデータは保持）");
+  }
   updateLatencyReadout();
   updateCorrectReadout();
   updatePlayerReadout();
