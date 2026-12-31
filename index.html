@@ -25,6 +25,19 @@
   .lead strong{ color:var(--ink); }
   .lead .hai{ color:var(--red); font-weight:800; }
 
+  /* 年越しまでは大きく、再生開始／「ハイ！」までは小さく。自動非表示中も残す */
+  #countdowns{ margin:2px 0 16px; }
+  #ny-label{ font-size:15px; font-weight:700; color:var(--dim); letter-spacing:.06em; }
+  #ny-value{
+    font-family:var(--mono); font-weight:800; line-height:1.08; letter-spacing:-.01em;
+    font-size:clamp(42px, 11.5vw, 72px); font-variant-numeric:tabular-nums; white-space:nowrap;
+  }
+  #ny-value.done{ font-family:var(--sans); font-size:clamp(30px, 8vw, 48px); white-space:normal; color:var(--red); }
+  #sub-countdown{ margin-top:6px; font-size:17px; line-height:1.4; color:var(--dim); }
+  #sub-countdown #sub-value{ color:var(--ink); font-weight:800; font-variant-numeric:tabular-nums; }
+  body.theater #ny-value{ font-size:clamp(34px, 9vw, 52px); }
+  body.theater #ny-value.done{ font-size:clamp(26px, 7vw, 40px); }
+
   .clock-label{ margin-top:20px; font-size:12px; letter-spacing:.1em; color:var(--dim); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;}
   .clock-label b{ color:var(--ink); font-weight:700; }
   #countdown{
@@ -168,6 +181,12 @@
 </head>
 <body>
 <main>
+  <div id="countdowns" aria-label="残り時間">
+    <div id="ny-label">年越し（1月1日0時）まで</div>
+    <div id="ny-value">あと --時間--分--秒</div>
+    <div id="sub-countdown"><span id="sub-label">本番の再生開始まで</span> <span id="sub-value">あと --</span></div>
+  </div>
+
   <div class="buttons hide-in-theater">
     <button id="btn-test" type="button"><span class="t" id="btn-test-title">1. 試験再生</span><span class="s">音が出るか確認（20秒後に再生）</span></button>
     <button id="btn-main" type="button" class="dimmed"><span class="t" id="btn-main-title">2. 本番</span><span class="s">午後11時58分54秒に再生</span></button>
@@ -314,7 +333,7 @@
   // === TIMED-CORE-END ===
 
   var ids = [
-    "player","stage","player-placeholder",
+    "player","stage","player-placeholder","ny-label","ny-value","sub-label","sub-value",
     "cd-label","clock-source","now-jst","countdown","cd-main","cd-frac",
     "target-label","hai-label","btn-test","btn-main","btn-test-title","btn-main-title","btn-now","btn-stop",
     "status","status-title","status-body","status-next",
@@ -2023,6 +2042,51 @@
   });
 
   // ---------- clock / countdown rendering ----------
+  // 「あと◯秒」表示。0になる瞬間まで1秒と数えるよう切り上げる。
+  function formatRemain(ms){
+    var totalSec = Math.max(0, Math.ceil(ms / 1000));
+    var h = Math.floor(totalSec / 3600);
+    var mi = Math.floor((totalSec % 3600) / 60);
+    var s = totalSec % 60;
+    if (h > 0) return "あと" + h + "時間" + mi + "分" + s + "秒";
+    if (mi > 0) return "あと" + mi + "分" + s + "秒";
+    return "あと" + s + "秒";
+  }
+  var lastNyLabel = "", lastNyValue = "", lastSubLabel = "", lastSubValue = "";
+  function renderCountdowns(now){
+    // 大: 年越し（1月1日0時）まで
+    var nyRemain = MAIN_TARGET + HAI_OFFSET_MS - now;
+    var nyLabel = nyRemain > 0 ? "年越し（1月1日0時）まで" : "年越し";
+    var nyValue = nyRemain > 0 ? formatRemain(nyRemain) : "あけましておめでとうございます";
+    if (nyLabel !== lastNyLabel) { els["ny-label"].textContent = nyLabel; lastNyLabel = nyLabel; }
+    if (nyValue !== lastNyValue) {
+      els["ny-value"].textContent = nyValue;
+      els["ny-value"].classList.toggle("done", nyRemain <= 0);
+      lastNyValue = nyValue;
+    }
+    // 小: 予約中は再生開始まで、再生中は「ハイ！」まで
+    var subLabel, subValue;
+    if (state === "playing" || state === "firing") {
+      var haiRemain = targetEpoch + HAI_OFFSET_MS - now;
+      subLabel = "「ハイ！」まで";
+      subValue = haiRemain > 0 ? formatRemain(haiRemain) : "今です！";
+    } else if (state === "arming" || state === "armed") {
+      subLabel = mode === "main" ? "本番の再生開始まで"
+        : testKind === "timed" ? "テスト再生の開始まで" : "試験再生の開始まで";
+      subValue = targetEpoch - now > 0 ? formatRemain(targetEpoch - now) : "まもなく再生します";
+    } else if (state === "manual-playing") {
+      subLabel = "再生中です";
+      subValue = "";
+    } else if (MAIN_TARGET - now > 0) {
+      subLabel = "本番の再生開始（午後11時58分54秒）まで";
+      subValue = formatRemain(MAIN_TARGET - now);
+    } else {
+      subLabel = "本番の再生開始時刻を過ぎています";
+      subValue = "";
+    }
+    if (subLabel !== lastSubLabel) { els["sub-label"].textContent = subLabel; lastSubLabel = subLabel; }
+    if (subValue !== lastSubValue) { els["sub-value"].textContent = subValue; lastSubValue = subValue; }
+  }
   var lastClockText = "";
   var lastCdMain = "";
   var lastCdFrac = "";
@@ -2039,6 +2103,7 @@
   }
   function render(){
     var now = correctedNow();
+    renderCountdowns(now);
     var d = new Date(now + 9 * 3600 * 1000);
     var clockText = pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" +
       pad(d.getUTCSeconds());
