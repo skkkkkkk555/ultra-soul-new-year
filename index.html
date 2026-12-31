@@ -35,14 +35,14 @@
   #countdown.fired{ color:var(--red); }
 
   /* 主役はこの2つだけ。片手で押せる大きさ */
-  .buttons{ display:grid; grid-template-columns:1fr; gap:14px; margin-top:22px; }
+  .buttons{ display:grid; grid-template-columns:1fr; gap:14px; margin-top:6px; }
   .buttons button{
     font-family:var(--sans); cursor:pointer; border-radius:8px; width:100%;
-    min-height:104px; padding:16px 20px; text-align:left; line-height:1.3;
+    min-height:124px; padding:18px 20px; text-align:left; line-height:1.3;
     -webkit-tap-highlight-color:transparent; touch-action:manipulation;
   }
-  .buttons button .t{ display:block; font-size:32px; font-weight:800; letter-spacing:.01em; }
-  .buttons button .s{ display:block; font-size:15px; margin-top:4px; opacity:.85; }
+  .buttons button .t{ display:block; font-size:38px; font-weight:800; letter-spacing:.01em; }
+  .buttons button .s{ display:block; font-size:16px; margin-top:4px; opacity:.85; }
   #btn-test{ background:var(--ink); color:#0a0a0a; border:2px solid var(--ink); }
   #btn-main{ background:var(--red); color:#fff; border:2px solid var(--red); }
   /* 試験が終わるまで本番は控えめ（押せるが目立たない） */
@@ -59,7 +59,7 @@
   .recommend.done{ color:var(--ok); }
 
   #status{ margin-top:16px; padding:4px 2px; font-size:17px; line-height:1.5; min-height:52px; }
-  #status-title{ display:block; font-size:22px; font-weight:800; color:#fff; }
+  #status-title{ display:block; font-size:26px; font-weight:800; color:#fff; }
   #status-body{ display:block; color:var(--dim); font-size:14.5px; margin-top:2px; }
   #status-next{ display:block; color:var(--warn); font-size:14px; margin-top:2px; }
   #status-next:empty{ display:none; }
@@ -96,8 +96,8 @@
 
   details{ margin-top:22px; border-top:1px solid var(--line); }
   summary{
-    cursor:pointer; padding:16px 2px; font-size:15px; font-weight:700; color:var(--dim);
-    list-style:none; min-height:52px;
+    cursor:pointer; padding:13px 2px; font-size:14px; font-weight:700; color:var(--dim);
+    list-style:none; min-height:48px;
   }
   summary::-webkit-details-marker{ display:none; }
   summary::after{ content:"＋"; float:right; font-family:var(--mono); }
@@ -135,26 +135,55 @@
   .notes .warnline{ color:var(--warn); }
   #log{ margin-top:16px; font-family:var(--mono); font-size:11.5px; line-height:1.75; color:#7d7d79; word-break:break-all; }
   #log div{ border-bottom:1px dotted #222; padding:2px 0; }
+  /* 非表示は必ず「見えない＋タップできない」をセットにする。
+     透明なまま残って下の操作を邪魔する要素を作らない。 */
+  [hidden], .ui-hidden{
+    display:none !important; visibility:hidden !important; pointer-events:none !important;
+  }
+  details:not([open]) > *:not(summary){
+    display:none !important; visibility:hidden !important; pointer-events:none !important;
+  }
+  #status-next:empty, .timed-hint:empty, .learn-note:empty{
+    display:none !important; visibility:hidden !important; pointer-events:none !important;
+  }
+  button:disabled{ pointer-events:none; }
+  /* 試験・テスト再生中: 動画と状態以外を自動で隠す（タップも効かない） */
+  body.theater .hide-in-theater{
+    display:none !important; visibility:hidden !important; pointer-events:none !important;
+  }
+  #btn-show-ui{
+    display:none !important; visibility:hidden !important; pointer-events:none !important;
+    font-family:var(--sans); cursor:pointer; border-radius:6px; min-height:52px;
+    width:100%; margin-top:12px; background:transparent; color:var(--dim);
+    border:1px solid var(--line); font-size:15px; font-weight:700;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  body.theater #btn-show-ui{
+    display:block !important; visibility:visible !important; pointer-events:auto !important;
+  }
+  #details #countdown{ font-size:40px; }
+  #details .clock-label{ margin-top:14px; }
   @media (prefers-reduced-motion: reduce){ button:active:not(:disabled){ transform:none; } }
 </style>
 </head>
 <body>
 <main>
-  <p class="lead"><strong>まず「1. 試験再生」を試してから「2. 本番」を使ってください。</strong>午後11時58分54秒に再生開始、1分6秒後の<span class="hai">「ハイッ！」</span>で新年です。</p>
-
-  <div class="clock-label"><span id="cd-label">本番の再生開始まで</span><span><span id="clock-source">端末時刻（未同期）</span> <b id="now-jst">--:--:--</b></span></div>
-  <div id="countdown"><span id="cd-main">--:--:--</span><span class="frac" id="cd-frac">.-</span></div>
-
-  <div class="buttons">
-    <button id="btn-test" type="button"><span class="t" id="btn-test-title">1. 試験再生</span><span class="s">押して20秒後に自動再生・遅れを学習します</span></button>
-    <button id="btn-main" type="button" class="dimmed"><span class="t" id="btn-main-title">2. 本番</span><span class="s">午後11時58分54秒に自動再生</span></button>
+  <div class="buttons hide-in-theater">
+    <button id="btn-test" type="button"><span class="t" id="btn-test-title">1. 試験再生</span><span class="s">音が出るか確認（20秒後に再生）</span></button>
+    <button id="btn-main" type="button" class="dimmed"><span class="t" id="btn-main-title">2. 本番</span><span class="s">午後11時58分54秒に再生</span></button>
   </div>
-  <p class="recommend" id="recommend-main">本番の前に試験再生が推奨です（未実施でも本番は止めません）。</p>
 
-  <details id="timed-details">
+  <div id="status" aria-live="polite">
+    <strong id="status-title">まず「1. 試験再生」を押してください。</strong>
+    <span id="status-body"></span>
+    <span id="status-next"></span>
+  </div>
+  <button id="btn-show-ui" type="button">操作を表示</button>
+
+  <details id="timed-details" class="hide-in-theater">
     <summary>テストモード（時刻を指定して「ハイ！」）</summary>
     <div class="timed-body">
-      <p class="timed-desc">指定した時刻に「ハイ！」が来るよう、66秒前に自動再生を予約します（再生命令は学習した遅れの分だけさらに前倒し）。本番と同じ時刻同期・遅れ学習・ズレ補正を使い、結果も学習します。準備のため、指定時刻まで約1分半以上必要です。</p>
+      <p class="timed-desc">指定した時刻に「ハイ！」が来るよう、66秒前に再生します。準備のため、指定時刻まで約1分半以上必要です。</p>
       <div class="timed-row">
         <label class="timed-label" for="timed-input">「ハイ！」の時刻</label>
         <input id="timed-input" type="time" step="1">
@@ -168,22 +197,18 @@
     </div>
   </details>
 
-  <div id="status" aria-live="polite">
-    <strong id="status-title">「1. 試験再生」を押してください。</strong>
-    <span id="status-body"></span>
-    <span id="status-next"></span>
-  </div>
-
   <div class="frame" id="stage">
     <div id="player-placeholder">動画を読み込み中…<br>ボタンは先に押せます（予約として受け付けます）</div>
     <iframe id="player" title="B'z ultra soul 公式ミュージックビデオ"
       allow="autoplay; encrypted-media"
       referrerpolicy="strict-origin-when-cross-origin"></iframe>
   </div>
-  <p class="video-cap">B'z公式YouTube「ultra soul」（1コーラス版）。iPhoneでは音声はボタン操作のあとに始まります。音が出ないときは動画を一度タップしてください。</p>
+  <p class="video-cap hide-in-theater">音が出ないときは動画をタップしてください。</p>
 
-  <details id="details">
-    <summary>詳細を見る（同期・遅れ・ズレ・学習・ログ）</summary>
+  <details id="details" class="hide-in-theater">
+    <summary>詳細</summary>
+    <div class="clock-label"><span id="cd-label">本番の再生開始まで</span><span><span id="clock-source">端末時刻（未同期）</span> <b id="now-jst">--:--:--</b></span></div>
+    <div id="countdown"><span id="cd-main">--:--:--</span><span class="frac" id="cd-frac">.-</span></div>
     <div class="subclock">
       再生開始 <b id="target-label">2026-12-31 23:58:54</b> ／ 「ハイッ！」 <b id="hai-label">2027-01-01 00:00:00</b><br>
       発火（再生命令）は実測・学習した遅れの分だけ前倒しします
@@ -294,7 +319,7 @@
     "target-label","hai-label","btn-test","btn-main","btn-test-title","btn-main-title","btn-now","btn-stop",
     "status","status-title","status-body","status-next",
     "ro-sync","ro-sync-quality","ro-latency","ro-pos","ro-drift","ro-correct",
-    "ro-player","ro-wake","ro-learned","recommend-main","btn-reset-learning","log",
+    "ro-player","ro-wake","ro-learned","btn-reset-learning","log","btn-show-ui",
     "timed-details","timed-input","btn-timed-2","btn-timed-5","btn-timed-reserve","timed-hint",
     "learn-storage-note","learn-io-text","btn-learn-export","btn-learn-import","learn-io-note"
   ];
@@ -641,22 +666,14 @@
         "/失敗" + learnData.failureCount + updatedText +
         (learnMemoryOnly ? "・この画面内のみ保持" : "・端末内に保存済み");
       el.className = "v good";
-      els["recommend-main"].className = "recommend small done";
-      els["recommend-main"].textContent = learnedSummary() + "。次は「2. 本番」です。";
     } else if (learnData.testCount > 0) {
       el.textContent = "試験" + learnData.testCount + "回（成功" +
         learnData.successCount + "/失敗" + learnData.failureCount +
         "）・まだ学習値なし";
       el.className = "v bad";
-      els["recommend-main"].className = "recommend small";
-      els["recommend-main"].textContent =
-        "試験再生がまだ成功していません。もう一度「1. 試験再生」が推奨です。";
     } else {
       el.textContent = "未学習（試験再生で学習します）";
       el.className = "v bad";
-      els["recommend-main"].className = "recommend small";
-      els["recommend-main"].textContent =
-        "本番の前に試験再生が推奨です（未実施でも本番は止めません）。";
     }
   }
   function applyLearnedInitial(reason){
@@ -709,6 +726,41 @@
       (summary ? "。" + summary : ""));
     return summary;
   }
+
+  // ---------- 試験・テスト再生中の自動非表示 ----------
+  // 隠すのは body.theater のCSS一括（display/visibility/pointer-events）。
+  // 一時表示はクラスを外すだけなので、透明な要素が残ってタップを奪うことはない。
+  var theaterActive = false;
+  var uiPeek = false;
+  var theaterTimer = null;
+  function applyTheater(){
+    document.body.classList.toggle("theater", theaterActive && !uiPeek);
+  }
+  function enterTheater(){
+    if (mode !== "test") return;
+    theaterActive = true;
+    uiPeek = false;
+    if (theaterTimer != null) { clearTimeout(theaterTimer); theaterTimer = null; }
+    applyTheater();
+  }
+  function exitTheater(){
+    theaterActive = false;
+    uiPeek = false;
+    if (theaterTimer != null) { clearTimeout(theaterTimer); theaterTimer = null; }
+    applyTheater();
+  }
+  function peekUI(){
+    if (!theaterActive) return;
+    uiPeek = true;
+    applyTheater();
+    if (theaterTimer != null) clearTimeout(theaterTimer);
+    theaterTimer = setTimeout(function(){
+      theaterTimer = null;
+      uiPeek = false;
+      if (theaterActive && (state === "playing" || state === "firing")) applyTheater();
+    }, 6000);
+  }
+  els["btn-show-ui"].addEventListener("click", peekUI);
 
   // ---------- UI ----------
   function log(msg){
@@ -860,7 +912,7 @@
     if (data.event === "onReady" || data.event === "initialDelivery") {
       if (!playerReady) {
         playerReady = true;
-        if (els["player-placeholder"]) els["player-placeholder"].style.display = "none";
+        if (els["player-placeholder"]) els["player-placeholder"].classList.add("ui-hidden");
         log("プレイヤー応答あり（制御可能）");
       }
       info.atPerf = performance.now();
@@ -900,7 +952,7 @@
       info.atPerf = performance.now();
       staleLogged = false;
       if (!playerReady && els["player-placeholder"]) {
-        els["player-placeholder"].style.display = "none";
+        els["player-placeholder"].classList.add("ui-hidden");
       }
       playerReady = true;
       if (changedState != null) handlePlayerState(changedState);
@@ -920,7 +972,8 @@
       if (state === "firing") {
         onPlaying(false);
       } else if (state === "playing" || state === "manual-playing") {
-        setStatus("再生中。", "ズレを見張って補正します。", "", "ok");
+        if (mode === "test" && state === "playing") { uiPeek = false; applyTheater(); }
+        setStatus("再生中です。", "", "", "ok");
       } else if (!prepMeasuring && state === "idle") {
         onPlaying(true);
       }
@@ -931,6 +984,7 @@
       if (newState === 0 && (state === "playing" || state === "manual-playing")) {
         finishPlayback();
       } else if (newState === 2 && state === "playing") {
+        peekUI();
         stage.classList.remove("is-playing");
         setStatus("一時停止中です。", "再生位置の補正は再開後に続けます。",
           "動画の再生ボタンを押してください。", "warn");
@@ -1441,6 +1495,7 @@
     updateButtons();
   }
   function failPlayback(reason){
+    exitTheater();
     clearFireTimers();
     stopDriftLoop();
     playerReloading = false;
@@ -1463,6 +1518,7 @@
     clearFireTimers();
     if (fireCheckTimer != null) { clearTimeout(fireCheckTimer); fireCheckTimer = null; }
     state = "firing";
+    enterTheater();
     prepMeasuring = false;
     errorReloaded = false;
     fireLatencyUsed = latencyMs;
@@ -1548,12 +1604,12 @@
     var drift = driftMs();
     log("再生開始を確認" + (drift == null ? "" : "（ズレ " + signedMs(drift) + "）"));
     var learnedNote = (mode === "test") ? recordTestResult(true, drift) : "";
-    setStatus(mode === "test"
-        ? (testKind === "timed" ? "再生中（テストモード）・学習済み" : "再生中・学習済み")
-        : "再生中",
-      "「ハイッ！」まであと約" +
+    setStatus("再生中です。",
+      "「ハイ！」まであと約" +
         Math.max(0, Math.round((targetEpoch + HAI_OFFSET_MS - correctedNow()) / 1000)) +
-        "秒。" + (learnedNote ? " 次は「2. 本番」です。" : ""),
+        "秒。" + (mode === "test"
+          ? "終わったら画面が戻ります。操作は下の「操作を表示」から。"
+          : ""),
       "", "ok");
     updateButtons();
     if (info.muted === true) {
@@ -1570,6 +1626,7 @@
     }
   }
   function finishPlayback(){
+    exitTheater();
     clearFireTimers();
     stopDriftLoop();
     if (mode === "test" && currentTestRecorded) {
@@ -1586,7 +1643,7 @@
     els["target-label"].textContent = "2026-12-31 23:58:54";
     els["hai-label"].textContent = "2027-01-01 00:00:00";
     setStatus("再生が終わりました。",
-      hasLearned() ? learnedSummary() + "。次は「2. 本番」です。" : "「1. 試験再生」を押してください。",
+      hasLearned() ? "次は「2. 本番」です。" : "「1. 試験再生」を押してください。",
       "", "ok");
     log("再生終了");
     updateButtons();
@@ -1693,6 +1750,7 @@
 
   // ---------- arm ----------
   function arm(m, haiEpoch){
+    exitTheater();
     prepToken++;
     var token = prepToken;
     clearFireTimers();
@@ -1766,8 +1824,8 @@
       }
       setStatus(mainWithoutTest ? "本番の準備中…（試験再生が推奨）" : "本番の準備中…",
         mainWithoutTest
-          ? "試験再生の成功がまだありません。止めはしませんが、先に試験が推奨です。"
-          : learnedSummary() + "。画面は開いたままに。",
+          ? "試験再生がまだ済んでいません。止めはしませんが、先に試験がおすすめです。"
+          : "画面は開いたままにしてください。",
         "", mainWithoutTest ? "warn" : "");
       log("本番を予約（23:58:54）" + (mainWithoutTest
         ? "。警告: 試験再生未成功のまま本番を開始（推奨は試験再生を先に試すこと）"
@@ -1852,8 +1910,7 @@
     }
     suggestedHaiEpoch = null;
     setTimedHint(fmtClock(plan.haiEpoch) + "に「ハイ！」／再生開始 " +
-      fmtClock(plan.startEpoch) + "／再生命令は遅れ" + plan.latencyMs +
-      "ms分前倒し（準備で測り直すと少し変わります）。", true);
+      fmtClock(plan.startEpoch) + "。", true);
     arm("test", plan.haiEpoch);
     return true;
   }
@@ -1884,6 +1941,7 @@
     reserveTimed(haiEpoch);
   });
   els["btn-now"].addEventListener("click", function(){
+    exitTheater();
     prepToken++;
     clearFireTimers();
     if (fireCheckTimer != null) { clearTimeout(fireCheckTimer); fireCheckTimer = null; }
@@ -1927,6 +1985,7 @@
     }, 4000);
   });
   els["btn-stop"].addEventListener("click", function(){
+    exitTheater();
     prepToken++;
     clearFireTimers();
     if (fireCheckTimer != null) { clearTimeout(fireCheckTimer); fireCheckTimer = null; }
@@ -1958,7 +2017,7 @@
     els["ro-drift"].textContent = "—";
     els["ro-drift"].className = "v";
     setStatus("止めました。",
-      hasLearned() ? learnedSummary() + "。" : "まず「1. 試験再生」を押してください。", "", "");
+      hasLearned() ? "次は「2. 本番」です。" : "まず「1. 試験再生」を押してください。", "", "");
     log("停止・リセット");
     updateButtons();
   });
@@ -2094,7 +2153,7 @@
              : "警告: この環境では保存できないため、閉じると消えます。"),
       saved);
     setStatus("学習データを読み込みました（" + learnData.testCount + "回分）。",
-      learnedSummary() + "。本番の初期値に使います。",
+      "本番に使います。",
       saved ? "次は「2. 本番」です。" : "文字列を控えたままにしてください。",
       saved ? "ok" : "warn");
     log("学習データを読み込みました（" + learnData.testCount + "回分" +
@@ -2113,8 +2172,8 @@
   applyLearnedInitial("画面を開いた時");
   if (hasLearned()) {
     var openedUpdated = learnData.lastUpdatedAt || learnData.lastTestAt;
-    setStatus("学習済みデータがあります（" + learnData.testCount + "回分）。",
-      learnedSummary() + "。本番の初期値に使います。" +
+    setStatus("試験は済んでいます。",
+      "本番に使えます。" +
         (openedUpdated ? "最終更新: " + fmtDateTime(openedUpdated) + "。" : ""),
       learnMemoryOnly
         ? "警告: この環境では保存できないため、詳細から書き出して控えてください。"
@@ -2122,12 +2181,12 @@
       learnMemoryOnly ? "warn" : "ok");
     log("学習済みデータを読み込みました（" + learnData.testCount + "回分）");
   } else if (learnMemoryOnly) {
-    setStatus("「1. 試験再生」を押してください。",
+    setStatus("まず「1. 試験再生」を押してください。",
       "警告: この環境では学習データを保存できません。ページを閉じると消えます。",
       "試験のあと、詳細の書き出しで文字列を控えてください。", "warn");
     log("警告: 学習データを保存できない環境です");
   } else if (learnCorrupt) {
-    setStatus("「1. 試験再生」を押してください。",
+    setStatus("まず「1. 試験再生」を押してください。",
       "保存されていた学習データを読み取れませんでした。元のデータは消していません。",
       "書き出し文字列があれば、詳細から読み込んでください。", "warn");
     log("警告: 保存されていた学習データを読み取れませんでした（元のデータは保持）");
