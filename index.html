@@ -176,7 +176,178 @@
   }
   #details #countdown{ font-size:40px; }
   #details .clock-label{ margin-top:14px; }
-  @media (prefers-reduced-motion: reduce){ button:active:not(:disabled){ transform:none; } }
+  /* ===== 画面幅に合わせる: 動画は最大限大きく、GUIははみ出さない =====
+     動画以外は読みやすい幅（最大720px）に中央寄せし、動画だけが
+     画面幅いっぱい（左右8px）まで広がる。横向きでは高さでも頭打ちにし、
+     16:9のまま画面内に収める。 */
+  :root{
+    --side-pad:max(8px, env(safe-area-inset-left,0px), env(safe-area-inset-right,0px));
+  }
+  html,body{ overflow-x:clip; max-width:100%; }
+  body{ padding:14px var(--side-pad) calc(28px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+  main{ max-width:none; width:100%; min-width:0; }
+  main > *:not(.frame){
+    max-width:min(720px, 100%); min-width:0;
+    margin-left:auto; margin-right:auto;
+  }
+  /* カウントダウン: 最大桁「あと23時間59分59秒」でも1行に収まる大きさに
+     画面幅で自動調整し、それ以上長い場合は折り返す（はみ出さない）。
+     等幅数字で桁が変わってもガタつかない。 */
+  #ny-label, #sub-countdown, #status-title, #status-body, #status-next,
+  summary, .video-cap, .timed-desc, .notes, .subclock{ overflow-wrap:anywhere; }
+  #ny-value{
+    font-size:clamp(25px, 8vw, 62px); white-space:normal;
+    overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+  }
+  #ny-value.done{ font-size:clamp(26px, 7.5vw, 44px); }
+  #sub-countdown{ font-size:clamp(15px, 4.4vw, 17px); }
+  #sub-countdown #sub-value{ white-space:nowrap; font-variant-numeric:tabular-nums; }
+  #status-title{ font-size:clamp(21px, 6vw, 26px); }
+  #details #countdown{
+    font-size:clamp(26px, 9vw, 40px); white-space:normal;
+    overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+  }
+  .clock-label > span{ min-width:0; overflow-wrap:anywhere; }
+  /* ボタン・入力・折りたたみも小さな画面幅で横にはみ出さない */
+  .buttons button{ min-width:0; padding:16px; }
+  .buttons button .t{ font-size:clamp(28px, 8.5vw, 38px); overflow-wrap:anywhere; }
+  .buttons button .s{ font-size:clamp(14px, 4.2vw, 16px); overflow-wrap:anywhere; }
+  .timed-quick, .buttons2{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .timed-quick button, .buttons2 button, #btn-timed-reserve,
+  .learn-reset button{ min-width:0; overflow-wrap:anywhere; }
+  #timed-input{ min-width:0; max-width:100%; }
+  .timed-label{ min-width:0; overflow-wrap:anywhere; }
+  .ro .k{ min-width:0; overflow-wrap:anywhere; }
+  .ro .v{ min-width:0; }
+  #learn-io-text{ max-width:100%; }
+  /* 動画: 画面幅いっぱい（左右8px）。横向き・低い画面では
+     高さ（画面内に収まる分）でも制限し、中央に置く。 */
+  .frame{
+    width:min(100%, 1280px, calc((100vh - 20px) * 16 / 9));
+    width:min(100%, 1280px, calc((100dvh - 20px) * 16 / 9));
+    margin-left:auto; margin-right:auto;
+  }
+  /* 自動非表示中: 見出しを詰め、動画は左右の余白なし（画面端まで）。
+     高さはカウントダウン・状態・「操作を表示」が同じ画面に残る分を引く。 */
+  body.theater{ padding-top:8px; }
+  body.theater #countdowns{ margin-bottom:8px; }
+  body.theater #ny-value{ font-size:clamp(24px, 7.4vw, 46px); }
+  body.theater #ny-value.done{ font-size:clamp(24px, 7vw, 38px); }
+  body.theater #status{ min-height:0; margin-top:8px; }
+  body.theater #status-title{ font-size:clamp(19px, 5.4vw, 24px); }
+  body.theater #btn-show-ui{ min-height:44px; margin-top:8px; }
+  body.theater .frame{
+    position:relative; left:50%; transform:translateX(-50%);
+    width:min(calc(100% + var(--side-pad) * 2), 1400px, calc((100vh - 148px) * 16 / 9));
+    width:min(calc(100% + var(--side-pad) * 2), 1400px, calc((100dvh - 148px) * 16 / 9));
+    margin-left:0; margin-right:0; margin-top:10px;
+    border-left:0; border-right:0;
+  }
+  /* 横向き（低い画面）: カウントダウンとボタンを詰め、動画は高さに合わせる */
+  @media (orientation:landscape) and (max-height:560px){
+    body{ padding-top:10px; }
+    #countdowns{ margin-bottom:10px; }
+    #ny-value{ font-size:clamp(24px, 5.2vw, 40px); }
+    #sub-countdown{ margin-top:2px; font-size:15px; }
+    .buttons{ grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+    .buttons button{ min-height:92px; }
+    .buttons button .t{ font-size:clamp(24px, 4.6vw, 32px); }
+    #status{ min-height:0; margin-top:10px; }
+    /* 自動非表示中は左にカウントダウン・状態・操作表示、右に動画を最大化し、
+       全部が1画面に収まるようにする */
+    body.theater main{
+      display:grid; align-items:start; column-gap:12px;
+      grid-template-columns:minmax(150px, 21vw) minmax(0,1fr);
+    }
+    body.theater #countdowns{ grid-column:1; grid-row:1; max-width:none; margin:0; }
+    body.theater #status{ grid-column:1; grid-row:2; max-width:none; }
+    body.theater #btn-show-ui{ grid-column:1; grid-row:3; max-width:none; }
+    body.theater #ny-value{ font-size:clamp(21px, 3.2vw, 32px); }
+    body.theater #ny-value.done{ font-size:clamp(20px, 3vw, 28px); }
+    body.theater #sub-countdown{ font-size:14px; }
+    body.theater #status-title{ font-size:19px; }
+    body.theater .frame{
+      grid-column:2; grid-row:1 / span 3; align-self:center;
+      left:auto; transform:none; margin:0 auto;
+      width:min(100%, calc((100vh - 24px) * 16 / 9));
+      width:min(100%, calc((100dvh - 24px) * 16 / 9));
+      border-left:1px solid var(--line); border-right:1px solid var(--line);
+    }
+  }
+  /* ===== 「ハイ！」の瞬間の演出（動画の周り） =====
+     画面全体に固定した1枚のcanvas＋画面端の発光＋大きな文字。
+     pointer-events:none で操作を一切邪魔せず、画面外へはみ出さない。
+     普段は hidden（見えない＋タップできない）で、約2.8秒だけ出る。 */
+  #hai-fx{
+    position:fixed; inset:0; z-index:60; overflow:hidden;
+    pointer-events:none !important;
+  }
+  #hai-canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #hai-edge{
+    position:absolute; inset:0; opacity:0;
+    box-shadow:
+      inset 0 0 0 3px rgba(230,0,18,.95),
+      inset 0 0 42px 6px rgba(230,0,18,.55),
+      inset 0 0 130px 24px rgba(255,176,46,.28);
+  }
+  #hai-fx.go #hai-edge{ animation:hai-edge 2.8s ease-out both; }
+  @keyframes hai-edge{
+    0%{ opacity:0; }
+    6%{ opacity:1; }
+    22%{ opacity:.45; }
+    38%{ opacity:.9; }
+    100%{ opacity:0; }
+  }
+  #hai-text{
+    position:absolute; left:50%; top:50%; width:min(94vw, 720px);
+    transform:translate(-50%,-50%); text-align:center; opacity:0;
+    isolation:isolate;
+  }
+  /* 明るい映像の上でも読めるよう、文字の後ろに暗い陰影を敷く */
+  #hai-text::before{
+    content:""; position:absolute; z-index:-1; left:50%; top:50%;
+    width:118%; height:240%; transform:translate(-50%,-50%);
+    background:radial-gradient(ellipse at center,
+      rgba(0,0,0,.62) 0%, rgba(0,0,0,.38) 46%, rgba(0,0,0,0) 72%);
+  }
+  #hai-main-text{
+    display:block; font-weight:900; line-height:1.05; letter-spacing:.02em;
+    color:#fff; white-space:nowrap;
+    text-shadow:
+      0 0 18px rgba(230,0,18,.95), 0 0 54px rgba(230,0,18,.75),
+      0 4px 0 rgba(230,0,18,.9), 0 10px 34px rgba(0,0,0,.85),
+      2px 2px 0 rgba(0,0,0,.65), -2px 2px 0 rgba(0,0,0,.65),
+      2px -2px 0 rgba(0,0,0,.65), -2px -2px 0 rgba(0,0,0,.65);
+  }
+  #hai-sub-text{
+    display:block; margin-top:10px; font-weight:800; line-height:1.3;
+    color:#ffd98a; overflow-wrap:anywhere;
+    text-shadow:0 0 16px rgba(255,176,46,.8), 0 3px 18px rgba(0,0,0,.9);
+  }
+  #hai-sub-text:empty{ display:none; }
+  #hai-fx.go #hai-text{ animation:hai-pop 2.8s cubic-bezier(.16,1.3,.3,1) both; }
+  @keyframes hai-pop{
+    0%{ opacity:0; transform:translate(-50%,-50%) scale(.55); }
+    9%{ opacity:1; transform:translate(-50%,-50%) scale(1.07); }
+    16%{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+    72%{ opacity:1; transform:translate(-50%,-52%) scale(1.02); }
+    100%{ opacity:0; transform:translate(-50%,-56%) scale(1.05); }
+  }
+  @media (prefers-reduced-motion: reduce){
+    button:active:not(:disabled){ transform:none; }
+    /* 動きを減らす設定では弾けず、静かに出て消えるだけにする */
+    #hai-fx.go #hai-text{ animation:hai-fade 2.8s ease both; }
+    #hai-fx.go #hai-edge{ animation:hai-edge-soft 2.8s ease both; }
+  }
+  @keyframes hai-fade{
+    0%{ opacity:0; transform:translate(-50%,-50%); }
+    12%{ opacity:1; transform:translate(-50%,-50%); }
+    78%{ opacity:1; transform:translate(-50%,-50%); }
+    100%{ opacity:0; transform:translate(-50%,-50%); }
+  }
+  @keyframes hai-edge-soft{
+    0%{ opacity:0; } 15%{ opacity:.4; } 75%{ opacity:.4; } 100%{ opacity:0; }
+  }
 </style>
 </head>
 <body>
@@ -270,6 +441,12 @@
     <div id="log" aria-label="動作ログ"></div>
   </details>
 </main>
+
+<div id="hai-fx" aria-hidden="true" hidden>
+  <canvas id="hai-canvas"></canvas>
+  <div id="hai-edge"></div>
+  <div id="hai-text"><span id="hai-main-text">ハイ！</span><span id="hai-sub-text"></span></div>
+</div>
 
 <script>
 (function(){
@@ -813,6 +990,200 @@
       (currentRate !== 1 ? "（現在 " + currentRate + "倍速で補正中）" : "");
   }
 
+  // ---------- 「ハイ！」の瞬間の演出 ----------
+  // 発火は「ハイ！」予定時刻（再生開始目標＋66秒）に合わせる。
+  // 試験・テストモード・本番すべてで出し、本番だけ新年の挨拶を添える。
+  // canvas1枚・粒子は最大72個・約2.8秒で消えて後片付けする。
+  var haiFxEl = document.getElementById("hai-fx");
+  var haiCanvas = document.getElementById("hai-canvas");
+  var haiTextEl = document.getElementById("hai-text");
+  var haiMainTextEl = document.getElementById("hai-main-text");
+  var haiSubTextEl = document.getElementById("hai-sub-text");
+  var haiFxTimer = null;
+  var haiFxCleanupTimer = null;
+  var haiFxRaf = null;
+  var haiFxActive = false;
+  var HAI_FX_MS = 2800;
+  function haiReducedMotion(){
+    return !!(window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+  function cancelHaiFx(hideActive){
+    if (haiFxTimer != null) { clearTimeout(haiFxTimer); haiFxTimer = null; }
+    if (hideActive && haiFxActive) stopHaiFx();
+  }
+  function stopHaiFx(){
+    haiFxActive = false;
+    if (haiFxCleanupTimer != null) {
+      clearTimeout(haiFxCleanupTimer);
+      haiFxCleanupTimer = null;
+    }
+    if (haiFxRaf != null) { cancelAnimationFrame(haiFxRaf); haiFxRaf = null; }
+    haiFxEl.classList.remove("go");
+    haiFxEl.hidden = true;
+    try {
+      var ctx = haiCanvas.getContext("2d");
+      if (ctx) ctx.clearRect(0, 0, haiCanvas.width, haiCanvas.height);
+    } catch (e) { /* 消去できなくても非表示で問題ない */ }
+  }
+  // 目標時刻までの残りを細かく見直し、最後は予定時刻ちょうどに発火する。
+  // 長い待ちでは30秒ごとに時刻補正を拾い直し、直前は1回で合わせる。
+  function scheduleHaiFx(){
+    if (haiFxTimer != null) { clearTimeout(haiFxTimer); haiFxTimer = null; }
+    if (!mode || (state !== "arming" && state !== "armed" &&
+        state !== "firing" && state !== "playing")) return;
+    var delay = targetEpoch + HAI_OFFSET_MS - correctedNow();
+    if (delay <= 0) {
+      // 少し遅れて気づいた場合（画面復帰など）だけ出す。大きく過ぎたら出さない
+      if (delay > -1500 && (state === "playing" || state === "firing")) {
+        triggerHaiFx();
+      }
+      return;
+    }
+    var wait = delay > 35000 ? 30000 : delay > 6000 ? delay - 5000 : delay;
+    haiFxTimer = setTimeout(function(){
+      haiFxTimer = null;
+      scheduleHaiFx();
+    }, wait);
+  }
+  function triggerHaiFx(){
+    if (haiFxTimer != null) { clearTimeout(haiFxTimer); haiFxTimer = null; }
+    if (!mode || (state !== "playing" && state !== "firing")) return;
+    if (haiFxActive) stopHaiFx();
+    haiFxActive = true;
+    var isMain = mode === "main";
+    haiMainTextEl.textContent = "ハイ！";
+    haiSubTextEl.textContent = isMain ? "あけましておめでとう" : "";
+    // 文字は動画の中央に、動画幅に合わせて置く（画面からはみ出さない）
+    var rect = stage.getBoundingClientRect();
+    var vw = window.innerWidth || document.documentElement.clientWidth || 360;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 640;
+    var cx = rect.width > 0 ? rect.left + rect.width / 2 : vw / 2;
+    var cy = rect.height > 0 ? rect.top + rect.height / 2 : vh / 2;
+    cx = clamp(cx, 0, vw);
+    cy = clamp(cy, 0, vh);
+    haiTextEl.style.left = cx + "px";
+    haiTextEl.style.top = cy + "px";
+    haiTextEl.style.width = Math.min(vw * 0.94, Math.max(260, rect.width * 1.04)) + "px";
+    var mainSize = clamp(Math.min(rect.width * 0.27, vw * 0.3), 56, 168);
+    haiMainTextEl.style.fontSize = mainSize + "px";
+    haiSubTextEl.style.fontSize = clamp(mainSize * 0.24, 18, 40) + "px";
+    haiFxEl.hidden = false;
+    // アニメーションを最初から流す
+    haiFxEl.classList.remove("go");
+    void haiFxEl.offsetWidth;
+    haiFxEl.classList.add("go");
+    log("「ハイ！」の瞬間です" + (isMain ? "。あけましておめでとうございます" : ""));
+    setStatus(isMain ? "ハイ！ あけましておめでとうございます" : "ハイ！",
+      isMain ? "年が明けました。" : "「ハイ！」の時刻です。", "", "ok");
+    if (!haiReducedMotion()) runHaiParticles(rect, vw, vh);
+    haiFxCleanupTimer = setTimeout(stopHaiFx, HAI_FX_MS);
+  }
+  function runHaiParticles(rect, vw, vh){
+    var ctx;
+    try { ctx = haiCanvas.getContext("2d"); } catch (e) { ctx = null; }
+    if (!ctx) return;
+    // 低スペックでも固まらないよう解像度は最大1.25倍まで
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    haiCanvas.width = Math.round(vw * dpr);
+    haiCanvas.height = Math.round(vh * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var colors = ["#e60012", "#ffffff", "#ffb02e", "#ffd98a", "#ff5a4e"];
+    var particles = [];
+    var scale = clamp(Math.min(vw, vh) / 420, 0.7, 1.25);
+    function spawn(count, burstAt){
+      for (var i = 0; i < count; i++) {
+        // 動画の周囲（四辺）から弾ける。角からは斜め外向きに強く飛ぶ
+        var edge = Math.floor(Math.random() * 4);
+        var t = Math.random();
+        var x, y, nx, ny;
+        if (edge === 0) { x = rect.left + rect.width * t; y = rect.top; nx = 0; ny = -1; }
+        else if (edge === 1) { x = rect.left + rect.width * t; y = rect.bottom; nx = 0; ny = 1; }
+        else if (edge === 2) { x = rect.left; y = rect.top + rect.height * t; nx = -1; ny = 0; }
+        else { x = rect.right; y = rect.top + rect.height * t; nx = 1; ny = 0; }
+        if (burstAt) { x = burstAt.x; y = burstAt.y; nx = burstAt.nx; ny = burstAt.ny; }
+        var speed = (130 + Math.random() * 290) * scale;
+        var spread = (Math.random() - 0.5) * 1.15;
+        var cos = Math.cos(spread), sin = Math.sin(spread);
+        var dx = nx * cos - ny * sin;
+        var dy = nx * sin + ny * cos;
+        // 半分は外向き、半分は動画の上へ舞い込む向きにして、
+        // 画面端いっぱいの動画でも周りに長く残って見えるようにする
+        if (Math.random() < 0.5) { dx = -dx; dy = -dy; }
+        particles.push({
+          x: x, y: y,
+          vx: dx * speed + (Math.random() - 0.5) * 70 * scale,
+          vy: dy * speed - (70 + Math.random() * 150) * scale,
+          w: (7 + Math.random() * 8) * scale,
+          h: (4 + Math.random() * 6) * scale,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 14,
+          round: Math.random() < 0.38,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          born: performance.now(),
+          life: 2000 + Math.random() * 700
+        });
+      }
+    }
+    spawn(48, null);
+    // 少し遅れて四隅から2波目（合計72個まで）
+    var corners = [
+      { x: rect.left, y: rect.top, nx: -0.7, ny: -0.7 },
+      { x: rect.right, y: rect.top, nx: 0.7, ny: -0.7 },
+      { x: rect.left, y: rect.bottom, nx: -0.7, ny: 0.7 },
+      { x: rect.right, y: rect.bottom, nx: 0.7, ny: 0.7 }
+    ];
+    var secondWaveAt = performance.now() + 340;
+    var secondWaveDone = false;
+    var last = performance.now();
+    function frame(now){
+      if (!haiFxActive) { haiFxRaf = null; return; }
+      var dt = Math.min(50, now - last) / 1000;
+      last = now;
+      if (!secondWaveDone && now >= secondWaveAt) {
+        secondWaveDone = true;
+        corners.forEach(function(c){ spawn(6, c); });
+      }
+      ctx.clearRect(0, 0, vw, vh);
+      var alive = false;
+      for (var i = 0; i < particles.length; i++) {
+        var p = particles[i];
+        var age = now - p.born;
+        if (age < 0 || age > p.life) continue;
+        alive = true;
+        p.vy += 520 * scale * dt;          // 重力
+        p.vx *= (1 - 0.9 * dt);            // 空気抵抗
+        p.vy *= (1 - 0.35 * dt);
+        p.x += p.vx * dt;
+        p.y += p.vy * dt + Math.sin((age / 130) + p.rot) * 14 * dt; // ひらひら
+        p.rot += p.vr * dt;
+        var fade = age < 120 ? age / 120 : 1 - Math.max(0, (age - p.life * 0.55) / (p.life * 0.45));
+        ctx.save();
+        ctx.globalAlpha = clamp(fade, 0, 1);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.round) {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.w * 0.34, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // 紙吹雪は回転で幅が変わって見えるようにする
+          var squash = Math.abs(Math.cos(age / 160 + p.rot));
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w * (0.25 + squash * 0.75), p.h);
+        }
+        ctx.restore();
+      }
+      if (alive || !secondWaveDone) {
+        haiFxRaf = requestAnimationFrame(frame);
+      } else {
+        haiFxRaf = null;
+        ctx.clearRect(0, 0, vw, vh);
+      }
+    }
+    haiFxRaf = requestAnimationFrame(frame);
+  }
+
   // ---------- player messaging ----------
   var playerReady = false;
   var playerSrcSet = false;
@@ -1076,6 +1447,8 @@
       prepMeasuring = false;
       log("画面復帰時に発火時刻を過ぎていたため即時発火");
       fire();
+    } else {
+      scheduleHaiFx(); // 復帰時に「ハイ！」演出の発火も合わせ直す
     }
   });
 
@@ -1514,6 +1887,7 @@
     updateButtons();
   }
   function failPlayback(reason){
+    cancelHaiFx(true);
     exitTheater();
     clearFireTimers();
     stopDriftLoop();
@@ -1537,6 +1911,7 @@
     clearFireTimers();
     if (fireCheckTimer != null) { clearTimeout(fireCheckTimer); fireCheckTimer = null; }
     state = "firing";
+    scheduleHaiFx();
     enterTheater();
     prepMeasuring = false;
     errorReloaded = false;
@@ -1618,6 +1993,7 @@
     clearFireTimers();
     playerReloading = false;
     state = "playing";
+    scheduleHaiFx();
     startDriftLoop();
     stage.classList.add("is-playing");
     var drift = driftMs();
@@ -1645,6 +2021,7 @@
     }
   }
   function finishPlayback(){
+    cancelHaiFx(false); // 出ている演出は最後まで見せて自動で消す
     exitTheater();
     clearFireTimers();
     stopDriftLoop();
@@ -1769,6 +2146,7 @@
 
   // ---------- arm ----------
   function arm(m, haiEpoch){
+    cancelHaiFx(true);
     exitTheater();
     prepToken++;
     var token = prepToken;
@@ -1852,12 +2230,14 @@
     }
     updateButtons();
     scheduleFireCheck();
+    scheduleHaiFx();
 
     syncTime(syncBudget).then(function(result){
       if (token !== prepToken) return null;
       // テストモードは指定時刻が絶対なので同期後もずらさない
       if (m === "test" && !timed) targetEpoch = pressDevice + result.offset + 20000;
       scheduleFireCheck();
+      scheduleHaiFx(); // 同期で目標が動いたら演出の発火も合わせ直す
       if (state !== "arming") return null;
       return measureLatency(token, targetEpoch - latencyMs);
     }).then(function(){
@@ -1960,6 +2340,7 @@
     reserveTimed(haiEpoch);
   });
   els["btn-now"].addEventListener("click", function(){
+    cancelHaiFx(true);
     exitTheater();
     prepToken++;
     clearFireTimers();
@@ -2004,6 +2385,7 @@
     }, 4000);
   });
   els["btn-stop"].addEventListener("click", function(){
+    cancelHaiFx(true);
     exitTheater();
     prepToken++;
     clearFireTimers();
