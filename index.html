@@ -1,0 +1,1587 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src https://timeapi.io https://worldtimeapi.org; base-uri 'none'; form-action 'none'; object-src 'none'" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>ultra soul年越し</title>
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#060606; --panel:#0d0d0d; --line:#2a2a2a; --ink:#f4f4f2; --dim:#a8a8a4;
+    --red:#e60012; --ok:#57d977; --warn:#ffb02e;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    --sans: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+  }
+  html,body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--sans); }
+  body{
+    padding: 18px 16px calc(28px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background-image: radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px);
+    background-size: 5px 5px;
+  }
+  main{ max-width:720px; margin:0 auto; }
+  .lead{ font-size:16px; line-height:1.6; color:var(--dim); margin:2px 0 0; }
+  .lead strong{ color:var(--ink); }
+  .lead .hai{ color:var(--red); font-weight:800; }
+
+  .clock-label{ margin-top:20px; font-size:12px; letter-spacing:.1em; color:var(--dim); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+  .clock-label b{ color:var(--ink); font-weight:700; }
+  #countdown{
+    font-family:var(--mono); font-weight:700; line-height:1.02; letter-spacing:-.02em;
+    font-size:clamp(54px, 14vw, 96px); margin:4px 0 0; font-variant-numeric:tabular-nums; white-space:nowrap;
+  }
+  #countdown .frac{ font-size:.4em; color:var(--dim); }
+  #countdown.fired{ color:var(--red); }
+
+  /* 主役はこの2つだけ。片手で押せる大きさ */
+  .buttons{ display:grid; grid-template-columns:1fr; gap:14px; margin-top:22px; }
+  .buttons button{
+    font-family:var(--sans); cursor:pointer; border-radius:8px; width:100%;
+    min-height:104px; padding:16px 20px; text-align:left; line-height:1.3;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  .buttons button .t{ display:block; font-size:32px; font-weight:800; letter-spacing:.01em; }
+  .buttons button .s{ display:block; font-size:15px; margin-top:4px; opacity:.85; }
+  #btn-test{ background:var(--ink); color:#0a0a0a; border:2px solid var(--ink); }
+  #btn-main{ background:var(--red); color:#fff; border:2px solid var(--red); }
+  /* 試験が終わるまで本番は控えめ（押せるが目立たない） */
+  #btn-main.dimmed{ background:transparent; color:var(--dim); border-color:var(--line); opacity:.55; }
+  /* 試験成功後は本番を目立たせ、試験は済み表示に */
+  #btn-main.prominent{ box-shadow:0 0 0 3px rgba(230,0,18,.35); }
+  #btn-test.done{ background:transparent; color:var(--dim); border-color:var(--line); min-height:76px; }
+  #btn-test.done .t{ font-size:24px; }
+  button:disabled{ opacity:.35; cursor:default; }
+  button:active:not(:disabled){ transform:translateY(1px); }
+  button:focus-visible{ outline:3px solid #fff; outline-offset:2px; }
+
+  .recommend{ margin:12px 2px 0; font-size:14px; line-height:1.55; color:var(--warn); }
+  .recommend.done{ color:var(--ok); }
+
+  #status{ margin-top:16px; padding:4px 2px; font-size:17px; line-height:1.5; min-height:52px; }
+  #status-title{ display:block; font-size:22px; font-weight:800; color:#fff; }
+  #status-body{ display:block; color:var(--dim); font-size:14.5px; margin-top:2px; }
+  #status-next{ display:block; color:var(--warn); font-size:14px; margin-top:2px; }
+  #status-next:empty{ display:none; }
+  #status.tone-ok #status-title{ color:var(--ok); }
+  #status.tone-warn #status-title{ color:var(--warn); }
+
+  .frame{ position:relative; width:100%; aspect-ratio:16/9; background:#000; border:1px solid var(--line); overflow:hidden; margin-top:14px; }
+  .frame iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .video-cap{ font-size:12.5px; color:var(--dim); margin-top:8px; line-height:1.6; }
+
+  details{ margin-top:22px; border-top:1px solid var(--line); }
+  summary{
+    cursor:pointer; padding:16px 2px; font-size:15px; font-weight:700; color:var(--dim);
+    list-style:none; min-height:52px;
+  }
+  summary::-webkit-details-marker{ display:none; }
+  summary::after{ content:"＋"; float:right; font-family:var(--mono); }
+  details[open] summary::after{ content:"−"; }
+  .subclock{ font-family:var(--mono); font-size:12.5px; color:var(--dim); line-height:1.9; }
+  .subclock b{ color:var(--ink); font-weight:600; }
+  .readouts{ margin-top:10px; border-top:1px solid var(--line); }
+  .ro{ display:flex; justify-content:space-between; align-items:baseline; gap:16px; padding:9px 2px; border-bottom:1px solid var(--line); font-size:13px; }
+  .ro .k{ color:var(--dim); flex:1 1 auto; }
+  .ro .v{ font-family:var(--mono); font-variant-numeric:tabular-nums; text-align:right; max-width:64%; overflow-wrap:anywhere; }
+  .ro .v.good{ color:var(--ok); } .ro .v.bad{ color:var(--warn); }
+  .buttons2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
+  .buttons2 button, .learn-reset button{
+    font-family:var(--sans); cursor:pointer; border-radius:6px; min-height:52px; width:100%;
+    background:transparent; color:var(--ink); border:1px solid var(--line);
+    font-size:14px; font-weight:700; text-align:center; padding:10px;
+  }
+  .learn-reset{ margin-top:10px; }
+  .learn-reset button{ color:var(--dim); }
+  .learn-reset button.armed{ color:var(--warn); border-color:var(--warn); }
+  .notes{ margin-top:18px; font-size:13.5px; line-height:1.8; color:var(--dim); }
+  .notes ol{ margin:0; padding-left:1.35em; }
+  .notes .warnline{ color:var(--warn); }
+  #log{ margin-top:16px; font-family:var(--mono); font-size:11.5px; line-height:1.75; color:#7d7d79; word-break:break-all; }
+  #log div{ border-bottom:1px dotted #222; padding:2px 0; }
+  @media (prefers-reduced-motion: reduce){ button:active:not(:disabled){ transform:none; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="lead"><strong>まず「1. 試験再生」を試してから「2. 本番」を使ってください。</strong>午後11時58分54秒に再生開始、1分6秒後の<span class="hai">「ハイッ！」</span>で新年です。</p>
+
+  <div class="clock-label"><span id="cd-label">本番の再生開始まで</span><span><span id="clock-source">端末時刻（未同期）</span> <b id="now-jst">--:--:--</b></span></div>
+  <div id="countdown"><span id="cd-main">--:--:--</span><span class="frac" id="cd-frac">.-</span></div>
+
+  <div class="buttons">
+    <button id="btn-test" type="button"><span class="t" id="btn-test-title">1. 試験再生</span><span class="s">押して20秒後に自動再生・遅れを学習します</span></button>
+    <button id="btn-main" type="button" class="dimmed"><span class="t" id="btn-main-title">2. 本番</span><span class="s">午後11時58分54秒に自動再生</span></button>
+  </div>
+  <p class="recommend" id="recommend-main">本番の前に試験再生が推奨です（未実施でも本番は止めません）。</p>
+
+  <div id="status" aria-live="polite">
+    <strong id="status-title">「1. 試験再生」を押してください。</strong>
+    <span id="status-body"></span>
+    <span id="status-next"></span>
+  </div>
+
+  <div class="frame" id="stage">
+    <iframe id="player" title="B'z ultra soul 公式ミュージックビデオ"
+      src="https://www.youtube.com/embed/Ujb-ZeX7Mo8?enablejsapi=1&amp;playsinline=1&amp;rel=0&amp;controls=1&amp;modestbranding=1"
+      allow="autoplay; encrypted-media"
+      referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <p class="video-cap">B'z公式YouTube「ultra soul」（1コーラス版）。音が出ないときは動画を一度タップしてください。</p>
+
+  <details id="details">
+    <summary>詳細を見る（同期・遅れ・ズレ・学習・ログ）</summary>
+    <div class="subclock">
+      再生開始 <b id="target-label">2026-12-31 23:58:54</b> ／ 「ハイッ！」 <b id="hai-label">2027-01-01 00:00:00</b><br>
+      発火（再生命令）は実測・学習した遅れの分だけ前倒しします
+    </div>
+    <div class="readouts">
+      <div class="ro"><span class="k">時刻補正（端末 → 日本標準時）</span><span class="v" id="ro-sync">未同期</span></div>
+      <div class="ro"><span class="k">同期品質</span><span class="v" id="ro-sync-quality">未測定</span></div>
+      <div class="ro"><span class="k">再生開始の遅れ（前倒し量）</span><span class="v" id="ro-latency">未測定</span></div>
+      <div class="ro"><span class="k">動画の位置 / 理想の位置</span><span class="v" id="ro-pos">—</span></div>
+      <div class="ro"><span class="k">現在のズレ（＋は進みすぎ）</span><span class="v" id="ro-drift">—</span></div>
+      <div class="ro"><span class="k">ズレ補正</span><span class="v" id="ro-correct">0回</span></div>
+      <div class="ro"><span class="k">プレイヤー状態</span><span class="v" id="ro-player">読み込み中</span></div>
+      <div class="ro"><span class="k">画面スリープ防止</span><span class="v" id="ro-wake">未取得</span></div>
+      <div class="ro"><span class="k">学習（試験再生・端末内のみ）</span><span class="v" id="ro-learned">未学習</span></div>
+    </div>
+    <div class="buttons2">
+      <button id="btn-now" type="button">今すぐ再生して音を確認</button>
+      <button id="btn-stop" type="button">止める・リセット</button>
+    </div>
+    <div class="learn-reset"><button id="btn-reset-learning" type="button">学習データをリセット</button></div>
+    <div class="notes">
+      <ol>
+        <li>まず「1. 試験再生」で音が出るか確認してください。測った遅れ・時刻補正・ズレを学習し、本番の初期値に使います。繰り返すと中央値で安定し、異常値は捨てます。</li>
+        <li>本番は午後11時55分ごろに開き直し、「2. 本番」を押して待つだけです。画面は開いたままにしてください。</li>
+        <li class="warnline">Bluetoothイヤホンは音が0.1〜0.3秒遅れます。本体スピーカーか有線がおすすめです。</li>
+        <li>Web上のURLで開いてください。ファイル（file://）で直接開くとYouTubeエラー153で再生できないことがあります。</li>
+        <li>学習データはこの端末の中だけに保存し、外部へは送りません。時刻同期のため外部の時刻サービスへ接続しますが、個人情報は送りません。</li>
+      </ol>
+    </div>
+    <div id="log" aria-label="動作ログ"></div>
+  </details>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  var VIDEO_ID = "Ujb-ZeX7Mo8";
+  var EMBED_ORIGIN = "https://www.youtube.com";
+  var MAIN_TARGET = Date.UTC(2026, 11, 31, 14, 58, 54); // 2026-12-31 23:58:54 JST
+  var HAI_OFFSET_MS = 66000;
+  var MAX_SYNC_OFFSET_MS = 600000; // ±10分を超える時刻応答は異常値として捨てる
+  var MAX_MESSAGE_LENGTH = 20000;
+  var ALLOWED_PLAYER_HOSTS = {
+    "www.youtube.com": true,
+    "youtube.com": true,
+    "www.youtube-nocookie.com": true,
+    "youtube-nocookie.com": true
+  };
+  var VALID_PLAYER_STATES = { "-1":true, "0":true, "1":true, "2":true, "3":true, "5":true };
+  var STATE_NAMES = { "-1":"未開始", "0":"終了", "1":"再生中", "2":"一時停止", "3":"バッファ中", "5":"待機" };
+
+  var ids = [
+    "player","stage",
+    "cd-label","clock-source","now-jst","countdown","cd-main","cd-frac",
+    "target-label","hai-label","btn-test","btn-main","btn-test-title","btn-main-title","btn-now","btn-stop",
+    "status","status-title","status-body","status-next",
+    "ro-sync","ro-sync-quality","ro-latency","ro-pos","ro-drift","ro-correct",
+    "ro-player","ro-wake","ro-learned","recommend-main","btn-reset-learning","log"
+  ];
+  var els = {};
+  ids.forEach(function(id){ els[id] = document.getElementById(id); });
+  var iframe = els.player;
+  var stage = els.stage;
+
+  function isFiniteNumber(v){ return typeof v === "number" && isFinite(v); }
+  function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+  function pad(n, l){ return String(n).padStart(l || 2, "0"); }
+  function signedMs(v){ return (v >= 0 ? "+" : "") + Math.round(v) + "ms"; }
+
+  // ---------- corrected clock ----------
+  var perfOffset = Date.now() - performance.now();
+  var syncOffsetMs = null;
+  var syncWarning = "";
+  function correctedNow(){ return performance.now() + perfOffset; }
+  function setOffsetFromDevice(offsetMs){
+    syncOffsetMs = offsetMs;
+    perfOffset = (Date.now() + offsetMs) - performance.now();
+  }
+  function fmtClock(epoch){
+    var d = new Date(epoch + 9 * 3600 * 1000);
+    return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" + pad(d.getUTCSeconds());
+  }
+
+  // ---------- state ----------
+  var state = "idle"; // idle | arming | armed | firing | playing | manual-playing
+  var mode = null;    // test | main | null
+  var targetEpoch = MAIN_TARGET;
+  var latencyMs = 350;
+  var latencyMeasured = false;
+  var latencySource = "仮値・未測定";
+  var rawLatencyThisRun = null;
+  var fireLatencyUsed = null;
+  var syncOkThisRun = false;
+  var mainWithoutTest = false;
+  var currentTestRecorded = false;
+  var prepToken = 0;
+  var prepDone = false;
+  var prepMeasuring = false;
+  var prepWarning = "";
+  var corrections = 0;
+  var lastCorrectAt = 0;
+  var currentRate = 1;
+  var wakeLock = null;
+  var audioConfirmed = false;
+  var fireTimers = [];
+  var manualTimer = null;
+  var handshakeTimer = null;
+  var errorReloaded = false;
+  var staleLogged = false;
+
+  // ---------- learning from test runs ----------
+  // === LEARNING-CORE-START === (pure helpers; automated test extracts this block)
+  var LEARN_KEY = "ultra-soul-learning-v1";
+  function emptyLearn(){
+    return { v:1, testCount:0, successCount:0, failureCount:0,
+      latencySamples:[], syncSamples:[], driftSamples:[], effectiveSamples:[],
+      correctionSamples:[], lastTestAt:null, lastResult:null };
+  }
+  function cleanSamples(arr, lo, hi){
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function(v){
+      return typeof v === "number" && isFinite(v) && v >= lo && v <= hi;
+    }).map(function(v){ return Math.round(v); }).slice(-10);
+  }
+  function cleanCount(v){
+    return (Number.isInteger(v) && v >= 0 && v <= 100000) ? v : 0;
+  }
+  function sanitizeLearn(raw){
+    var d = emptyLearn();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return d;
+    d.testCount = cleanCount(raw.testCount);
+    d.successCount = cleanCount(raw.successCount);
+    d.failureCount = cleanCount(raw.failureCount);
+    d.latencySamples = cleanSamples(raw.latencySamples, 0, 2500);
+    d.syncSamples = cleanSamples(raw.syncSamples, -600000, 600000);
+    d.driftSamples = cleanSamples(raw.driftSamples, -3000, 3000);
+    d.effectiveSamples = cleanSamples(raw.effectiveSamples, 0, 2500);
+    d.correctionSamples = cleanSamples(raw.correctionSamples, 0, 1000);
+    d.lastTestAt = (typeof raw.lastTestAt === "number" && isFinite(raw.lastTestAt))
+      ? raw.lastTestAt : null;
+    d.lastResult = (raw.lastResult === "success" || raw.lastResult === "failure")
+      ? raw.lastResult : null;
+    return d;
+  }
+  function medianOf(arr){
+    if (!arr || !arr.length) return null;
+    var s = arr.slice().sort(function(a, b){ return a - b; });
+    var mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  }
+  function pushSample(arr, value, lo, hi, outlierMs){
+    if (typeof value !== "number" || !isFinite(value) || value < lo || value > hi) {
+      return false;
+    }
+    if (arr.length >= 3) {
+      var med = medianOf(arr);
+      if (med != null && Math.abs(value - med) > outlierMs) return false; // 異常値は捨てる
+    }
+    arr.push(Math.round(value));
+    while (arr.length > 10) arr.shift();
+    return true;
+  }
+  function learnedStats(d){
+    var raw = medianOf(d.latencySamples);
+    var effective = medianOf(d.effectiveSamples);
+    var drift = medianOf(d.driftSamples);
+    var sync = medianOf(d.syncSamples);
+    var bias = (raw != null && effective != null)
+      ? Math.max(-1000, Math.min(1000, Math.round(effective - raw))) : 0;
+    return {
+      rawLatency: raw == null ? null : Math.round(raw),
+      effectiveLatency: effective == null ? null
+        : Math.max(0, Math.min(2500, Math.round(effective))),
+      driftMs: drift == null ? null : Math.round(drift),
+      syncOffsetMs: sync == null ? null : Math.round(sync),
+      biasMs: bias,
+      // 表示用「ズレ補正」: 実測遅れに足す補正量
+      driftCorrectionMs: bias
+    };
+  }
+  // === LEARNING-CORE-END ===
+
+  var learnData = emptyLearn();
+  var learnStorageOk = false;
+  var learnMemoryOnly = false;
+  function loadLearn(){
+    try {
+      var raw = window.localStorage.getItem(LEARN_KEY);
+      learnStorageOk = true;
+      if (raw) {
+        if (typeof raw === "string" && raw.length <= 20000) {
+          learnData = sanitizeLearn(JSON.parse(raw));
+        }
+      }
+    } catch (e) {
+      learnStorageOk = false;
+      learnMemoryOnly = true; // 使えない環境ではこの画面を開いている間だけ保持
+    }
+  }
+  function saveLearn(){
+    if (!learnMemoryOnly) {
+      try {
+        window.localStorage.setItem(LEARN_KEY, JSON.stringify(learnData));
+        learnStorageOk = true;
+      } catch (e) {
+        learnStorageOk = false;
+        learnMemoryOnly = true;
+      }
+    }
+    updateLearnedUI();
+  }
+  function hasLearned(){
+    return learnData.successCount > 0 &&
+      learnedStats(learnData).effectiveLatency != null;
+  }
+  function learnedSummary(){
+    var st = learnedStats(learnData);
+    if (!hasLearned()) return "";
+    return "学習済み: 遅れ" + st.effectiveLatency + "ms、ズレ補正" +
+      signedMs(st.driftCorrectionMs) + "（試験" + learnData.testCount + "回）";
+  }
+  function updateLearnedUI(){
+    var st = learnedStats(learnData);
+    var learned = hasLearned();
+    els["btn-main"].classList.toggle("dimmed", !learned);
+    els["btn-main"].classList.toggle("prominent", learned);
+    els["btn-test"].classList.toggle("done", learned);
+    els["btn-test-title"].textContent = learned ? "1. 試験再生 ✓済み" : "1. 試験再生";
+    els["btn-main-title"].textContent = learned ? "2. 本番（次はこれ）" : "2. 本番";
+    var el = els["ro-learned"];
+    if (hasLearned()) {
+      el.textContent = learnedSummary() + "・成功" + learnData.successCount +
+        "/失敗" + learnData.failureCount +
+        (learnMemoryOnly ? "・この画面内のみ保持" : "・端末内のみ");
+      el.className = "v good";
+      els["recommend-main"].className = "recommend small done";
+      els["recommend-main"].textContent = learnedSummary() + "。次は「2. 本番」です。";
+        "試験再生済みです。" + learnedSummary() +
+        "。本番では学習値を初期値にし、準備でもう一度測り直します。";
+    } else if (learnData.testCount > 0) {
+      el.textContent = "試験" + learnData.testCount + "回（成功" +
+        learnData.successCount + "/失敗" + learnData.failureCount +
+        "）・まだ学習値なし";
+      el.className = "v bad";
+      els["recommend-main"].className = "recommend small";
+      els["recommend-main"].textContent =
+        "試験再生がまだ成功していません。もう一度「1. 試験再生」が推奨です。";
+    } else {
+      el.textContent = "未学習（試験再生で学習します）";
+      el.className = "v bad";
+      els["recommend-main"].className = "recommend small";
+      els["recommend-main"].textContent =
+        "本番の前に試験再生が推奨です（未実施でも本番は止めません）。";
+    }
+  }
+  function applyLearnedInitial(reason){
+    var st = learnedStats(learnData);
+    var applied = [];
+    if (st.effectiveLatency != null && learnData.successCount > 0) {
+      latencyMs = st.effectiveLatency;
+      latencyMeasured = true;
+      latencySource = "学習値";
+      applied.push("遅れ" + latencyMs + "ms");
+    }
+    if (st.syncOffsetMs != null && syncOffsetMs == null) {
+      setOffsetFromDevice(st.syncOffsetMs);
+      els["ro-sync"].textContent = "学習した補正 " + signedMs(st.syncOffsetMs) + "（未同期）";
+      els["ro-sync"].className = "v bad";
+      els["clock-source"].textContent = "学習した時刻補正（未同期）";
+      applied.push("時刻補正" + signedMs(st.syncOffsetMs));
+    }
+    if (applied.length) {
+      log("学習値を初期値に使用（" + reason + "）: " + applied.join("、"));
+    }
+    updateLatencyReadout();
+    return applied.length > 0;
+  }
+  function recordTestResult(success, drift){
+    if (mode !== "test" || currentTestRecorded) return "";
+    currentTestRecorded = true;
+    learnData.testCount++;
+    learnData.lastTestAt = Date.now();
+    learnData.lastResult = success ? "success" : "failure";
+    if (success) learnData.successCount++; else learnData.failureCount++;
+    if (rawLatencyThisRun != null) {
+      pushSample(learnData.latencySamples, rawLatencyThisRun, 0, 2500, 600);
+    }
+    if (syncOkThisRun && syncOffsetMs != null) {
+      pushSample(learnData.syncSamples, syncOffsetMs, -600000, 600000, 10000);
+    }
+    if (success && drift != null && isFinite(drift)) {
+      pushSample(learnData.driftSamples, drift, -3000, 3000, 800);
+      if (fireLatencyUsed != null) {
+        // 使った前倒し量からズレ分を直した「必要だった前倒し量」を学習する
+        pushSample(learnData.effectiveSamples, fireLatencyUsed - drift, 0, 2500, 800);
+      }
+    }
+    saveLearn();
+    var summary = learnedSummary();
+    log("試験結果を学習に記録: " + (success ? "成功" : "失敗") +
+      (drift != null && isFinite(drift) ? "、ズレ" + signedMs(drift) : "") +
+      (summary ? "。" + summary : ""));
+    return summary;
+  }
+
+  // ---------- UI ----------
+  function log(msg){
+    var el = document.createElement("div");
+    el.textContent = fmtClock(correctedNow()) + "  " + msg;
+    var box = els.log;
+    box.insertBefore(el, box.firstChild);
+    while (box.children.length > 12) box.removeChild(box.lastChild);
+  }
+  function setStatus(title, body, next, tone){
+    els.status.className = tone ? "tone-" + tone : "";
+    els["status-title"].textContent = title || "";
+    els["status-body"].textContent = body || "";
+    els["status-next"].textContent = next ? "次の一手：" + next : "";
+  }
+  function updateButtons(){
+    var busy = (state === "arming" || state === "armed" || state === "firing");
+    els["btn-test"].disabled = busy;
+    els["btn-main"].disabled = busy;
+  }
+  function updateLatencyReadout(){
+    var el = els["ro-latency"];
+    el.textContent = latencyMs + "ms 前倒し（" + latencySource + "）";
+    el.className = "v " + (latencyMeasured ? "good" : "bad");
+  }
+  function updateCorrectReadout(){
+    els["ro-correct"].textContent = corrections + "回" +
+      (currentRate !== 1 ? "（現在 " + currentRate + "倍速で補正中）" : "");
+  }
+
+  // ---------- player messaging ----------
+  var playerReady = false;
+  var prevPlayerState = null;
+  var info = {
+    currentTime: null, duration: null, playerState: null,
+    muted: null, volume: null, playbackRate: null, atPerf: 0
+  };
+  function resetPlayerInfo(){
+    info.currentTime = null; info.duration = null; info.playerState = null;
+    info.muted = null; info.volume = null; info.playbackRate = null; info.atPerf = 0;
+    prevPlayerState = null;
+    staleLogged = false;
+  }
+  function send(obj){
+    try {
+      if (iframe.contentWindow) {
+        iframe.contentWindow.postMessage(JSON.stringify(obj), EMBED_ORIGIN);
+      }
+    } catch (e) { /* プレイヤー未読込時は次の再送で拾う */ }
+  }
+  function cmd(func, args){ send({ event:"command", func:func, args: args || [] }); }
+  function handshake(){
+    send({ event:"listening", id:"ultra-player", channel:"widget" });
+    cmd("addEventListener", ["onStateChange"]);
+    cmd("addEventListener", ["onError"]);
+  }
+  function ensureHandshakeTimer(){
+    if (handshakeTimer != null) return;
+    handshakeTimer = setInterval(function(){
+      if (playerReady) {
+        clearInterval(handshakeTimer);
+        handshakeTimer = null;
+        return;
+      }
+      handshake();
+    }, 700);
+  }
+  iframe.addEventListener("load", function(){
+    playerReady = false;
+    resetPlayerInfo();
+    log("動画プレイヤーを読み込みました");
+    handshake();
+    ensureHandshakeTimer();
+    updatePlayerReadout();
+  });
+
+  function infoAgeMs(){
+    return info.atPerf ? performance.now() - info.atPerf : Infinity;
+  }
+  function estimatedPos(){
+    if (!isFiniteNumber(info.currentTime)) return null;
+    var p = info.currentTime;
+    if (info.playerState === 1) p += (performance.now() - info.atPerf) / 1000 * currentRate;
+    return Math.max(0, p);
+  }
+  function updatePlayerReadout(){
+    var s = info.playerState;
+    var txt;
+    if (s == null) txt = playerReady ? "応答あり" : "読み込み中";
+    else txt = STATE_NAMES[String(s)] || "状態不明";
+    if (info.muted === true) txt += "・無音";
+    if (info.muted === false) txt += "・音あり";
+    if ((state === "playing" || state === "firing") && infoAgeMs() > 3000) {
+      txt += "・応答待ち";
+    }
+    els["ro-player"].textContent = txt;
+  }
+
+  window.addEventListener("message", function(ev){
+    // 送信元ウィンドウとoriginの両方を検証する。それ以外は一切処理しない。
+    if (!iframe.contentWindow || ev.source !== iframe.contentWindow) return;
+    var origin;
+    try { origin = new URL(ev.origin); } catch (e) { return; }
+    if (origin.protocol !== "https:" || !ALLOWED_PLAYER_HOSTS[origin.hostname]) return;
+    if (typeof ev.data === "string" && ev.data.length > MAX_MESSAGE_LENGTH) return;
+
+    var data;
+    try { data = (typeof ev.data === "string") ? JSON.parse(ev.data) : ev.data; }
+    catch (e) { return; }
+    if (!data || typeof data !== "object" || Array.isArray(data)) return;
+    if (typeof data.event !== "string") return;
+
+    if (data.event === "onReady" || data.event === "initialDelivery") {
+      if (!playerReady) {
+        playerReady = true;
+        log("プレイヤー応答あり（制御可能）");
+      }
+      info.atPerf = performance.now();
+      staleLogged = false;
+    } else if (data.event === "onStateChange") {
+      if (!Number.isInteger(data.info) || !VALID_PLAYER_STATES[String(data.info)]) return;
+      playerReady = true;
+      info.atPerf = performance.now();
+      staleLogged = false;
+      handlePlayerState(data.info);
+    } else if (data.event === "onError") {
+      if (!Number.isInteger(data.info) || data.info < 0 || data.info > 1000) return;
+      playerReady = true;
+      info.atPerf = performance.now();
+      handlePlayerError(data.info);
+    } else if (data.event === "infoDelivery") {
+      var i = data.info;
+      if (!i || typeof i !== "object" || Array.isArray(i)) return;
+      var changedState = null;
+      if (isFiniteNumber(i.currentTime) && i.currentTime >= 0 && i.currentTime <= 86400) {
+        info.currentTime = i.currentTime;
+      }
+      if (isFiniteNumber(i.duration) && i.duration >= 0 && i.duration <= 86400) {
+        info.duration = i.duration;
+      }
+      if (typeof i.muted === "boolean") info.muted = i.muted;
+      if (isFiniteNumber(i.volume) && i.volume >= 0 && i.volume <= 100) {
+        info.volume = i.volume;
+      }
+      if (isFiniteNumber(i.playbackRate) && i.playbackRate >= 0.25 && i.playbackRate <= 2) {
+        info.playbackRate = i.playbackRate;
+        currentRate = i.playbackRate;
+      }
+      if (Number.isInteger(i.playerState) && VALID_PLAYER_STATES[String(i.playerState)]) {
+        changedState = i.playerState;
+      }
+      info.atPerf = performance.now();
+      staleLogged = false;
+      playerReady = true;
+      if (changedState != null) handlePlayerState(changedState);
+    } else {
+      return;
+    }
+    updatePlayerReadout();
+  });
+
+  function handlePlayerState(newState){
+    var prev = prevPlayerState;
+    prevPlayerState = newState;
+    info.playerState = newState;
+
+    if (newState === 1 && prev !== 1) {
+      stage.classList.add("is-playing");
+      if (state === "firing") {
+        onPlaying(false);
+      } else if (state === "playing" || state === "manual-playing") {
+        setStatus("再生中。", "ズレを見張って補正します。", "", "ok");
+      } else if (!prepMeasuring && state === "idle") {
+        onPlaying(true);
+      }
+    } else if (newState !== 1) {
+      if (state !== "playing" && state !== "manual-playing") {
+        stage.classList.remove("is-playing");
+      }
+      if (newState === 0 && (state === "playing" || state === "manual-playing")) {
+        finishPlayback();
+      } else if (newState === 2 && state === "playing") {
+        stage.classList.remove("is-playing");
+        setStatus("一時停止中です。", "再生位置の補正は再開後に続けます。",
+          "動画の再生ボタンを押してください。", "warn");
+        log("再生が一時停止されました");
+      } else if (newState === 2 && state === "manual-playing") {
+        state = "idle";
+        stage.classList.remove("is-playing");
+        setStatus("一時停止中です。", "もう一度再生できます。", "", "");
+        updateButtons();
+      }
+    }
+  }
+
+  function handlePlayerError(code){
+    var reasons = {
+      "2": "プレイヤーへの命令が不正でした",
+      "5": "HTML5プレイヤーで再生できませんでした",
+      "100": "動画が見つかりませんでした",
+      "101": "埋め込み再生が許可されていません",
+      "150": "埋め込み再生が許可されていません",
+      "153": "Refererが送られていないため再生できません（ファイルで直接開くと起きます。Web上のURLで開いてください）"
+    };
+    var reason = reasons[String(code)] || "プレイヤーでエラーが発生しました";
+    log("プレイヤーエラー（" + code + "）: " + reason);
+    if ((state === "firing" || state === "playing") && !errorReloaded) {
+      setStatus("再生でエラーが出ました。", reason + "。自動再生付きで読み直します。",
+        "そのまま待ってください。", "warn");
+      later(800, function(){ reloadPlayer("プレイヤーエラー"); });
+    } else if (state === "arming" || state === "armed") {
+      prepWarning = reason + "。発火時に読み直しを試みます。";
+    } else {
+      setStatus("再生できませんでした。", reason + "。",
+        "通信を確認し、動画を一度タップしてからもう一度押してください。", "warn");
+    }
+  }
+
+  // ---------- wake lock ----------
+  function requestWakeLock(){
+    if (!navigator.wakeLock || typeof navigator.wakeLock.request !== "function") {
+      els["ro-wake"].textContent = "非対応（画面を触って起こしてください）";
+      els["ro-wake"].className = "v bad";
+      return;
+    }
+    Promise.resolve().then(function(){
+      return navigator.wakeLock.request("screen");
+    }).then(function(wl){
+      wakeLock = wl;
+      els["ro-wake"].textContent = "ON";
+      els["ro-wake"].className = "v good";
+      wl.addEventListener("release", function(){
+        if (wakeLock === wl) {
+          els["ro-wake"].textContent = "解除されました";
+          els["ro-wake"].className = "v bad";
+        }
+      });
+    }).catch(function(){
+      els["ro-wake"].textContent = "取得できませんでした";
+      els["ro-wake"].className = "v bad";
+      log("画面スリープ防止を取得できませんでした");
+    });
+  }
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState !== "visible") return;
+    if (state === "arming" || state === "armed" || state === "playing") {
+      requestWakeLock();
+    }
+    if ((state === "arming" || state === "armed") &&
+        correctedNow() >= targetEpoch - latencyMs) {
+      prepToken++;
+      prepMeasuring = false;
+      log("画面復帰時に発火時刻を過ぎていたため即時発火");
+      fire();
+    }
+  });
+
+  // ---------- time sync ----------
+  function makeSyncError(code){
+    var e = new Error(code);
+    e.code = code;
+    return e;
+  }
+  function parseJstDateTime(str, requireOffset){
+    if (typeof str !== "string" || str.length > 64) return null;
+    var re = requireOffset
+      ? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,7}))?\+09:00$/
+      : /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,7}))?$/;
+    var m = re.exec(str);
+    if (!m) return null;
+    var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    var h = Number(m[4]), mi = Number(m[5]), s = Number(m[6]);
+    var ms = m[7] ? Number((m[7] + "000").slice(0, 3)) : 0;
+    if (y < 2020 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31 ||
+        h > 23 || mi > 59 || s > 60) return null;
+    var asUtc = Date.UTC(y, mo - 1, d, h, mi, s, ms);
+    var check = new Date(asUtc);
+    if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 ||
+        check.getUTCDate() !== d || check.getUTCHours() !== h ||
+        check.getUTCMinutes() !== mi || check.getUTCSeconds() !== s) return null;
+    return asUtc - 9 * 3600 * 1000;
+  }
+  function parseTimeApi(j){
+    if (!j || typeof j !== "object" || Array.isArray(j)) return null;
+    if (j.timeZone !== undefined && j.timeZone !== "Asia/Tokyo") return null;
+    return parseJstDateTime(j.dateTime, false);
+  }
+  function parseWorldTime(j){
+    if (!j || typeof j !== "object" || Array.isArray(j)) return null;
+    if (j.timezone !== "Asia/Tokyo") return null;
+    if (!Number.isInteger(j.unixtime)) return null;
+    var epoch = parseJstDateTime(j.datetime, true);
+    if (epoch == null) return null;
+    if (Math.abs(epoch - j.unixtime * 1000) > 2000) return null;
+    return epoch;
+  }
+  var SYNC_SOURCES = [
+    {
+      name: "timeapi.io",
+      url: "https://timeapi.io/api/time/current/zone?timeZone=Asia%2FTokyo",
+      parse: parseTimeApi
+    },
+    {
+      name: "worldtimeapi.org",
+      url: "https://worldtimeapi.org/api/timezone/Asia/Tokyo",
+      parse: parseWorldTime
+    }
+  ];
+
+  function fetchJson(url, timeoutMs){
+    return new Promise(function(resolve, reject){
+      var ctrl = ("AbortController" in window) ? new AbortController() : null;
+      var done = false;
+      var timer = setTimeout(function(){
+        if (ctrl) {
+          try { ctrl.abort(); } catch (e) { /* timeoutとして扱う */ }
+        }
+        finish(reject, makeSyncError("timeout"));
+      }, timeoutMs);
+      function finish(fn, value){
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        fn(value);
+      }
+      var opts = {
+        method: "GET",
+        cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "strict-origin-when-cross-origin",
+        mode: "cors",
+        headers: { "Accept": "application/json" }
+      };
+      if (ctrl) opts.signal = ctrl.signal;
+      fetch(url, opts).then(function(r){
+        if (!r.ok) throw makeSyncError("http");
+        var len = Number(r.headers.get("content-length"));
+        if (isFinite(len) && len > 100000) throw makeSyncError("abnormal");
+        return r.text();
+      }).then(function(text){
+        if (typeof text !== "string" || text.length > 100000) {
+          throw makeSyncError("abnormal");
+        }
+        var j;
+        try { j = JSON.parse(text); }
+        catch (e) { throw makeSyncError("abnormal"); }
+        finish(resolve, j);
+      }).catch(function(e){
+        if (e && e.code) finish(reject, e);
+        else finish(reject, makeSyncError("network"));
+      });
+    });
+  }
+
+  function median(values){
+    var s = values.slice().sort(function(a, b){ return a - b; });
+    var mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  }
+  function analyzeSamples(samples){
+    if (!samples.length) return null;
+    var offsets = samples.map(function(s){ return s.offset; });
+    var med = median(offsets);
+    var used = samples;
+    if (samples.length >= 3) {
+      var filtered = samples.filter(function(s){
+        return Math.abs(s.offset - med) <= 500;
+      });
+      if (filtered.length >= 2) used = filtered;
+    }
+    var usedOffsets = used.map(function(s){ return s.offset; });
+    var spread = Math.max.apply(null, usedOffsets) - Math.min.apply(null, usedOffsets);
+    return {
+      offset: median(usedOffsets),
+      spread: spread,
+      rtt: median(used.map(function(s){ return s.rtt; })),
+      used: used.length,
+      total: samples.length
+    };
+  }
+  function collectSamples(source, maxSamples, deadlinePerf){
+    var samples = [];
+    var failures = [];
+    var consecutiveFailures = 0;
+    function step(){
+      if (samples.length >= maxSamples || consecutiveFailures >= 2 ||
+          performance.now() >= deadlinePerf) {
+        return Promise.resolve({ samples: samples, failures: failures });
+      }
+      var remain = deadlinePerf - performance.now();
+      if (remain < 250) {
+        return Promise.resolve({ samples: samples, failures: failures });
+      }
+      var t0 = Date.now();
+      return fetchJson(source.url, Math.min(1800, remain)).then(function(j){
+        var t1 = Date.now();
+        var epoch = source.parse(j);
+        var rtt = t1 - t0;
+        if (epoch == null || !isFinite(epoch) || rtt < 0 || rtt > 5000) {
+          failures.push("abnormal");
+          consecutiveFailures++;
+        } else {
+          var offset = epoch - (t0 + t1) / 2;
+          if (Math.abs(offset) > MAX_SYNC_OFFSET_MS) {
+            failures.push("abnormal");
+            consecutiveFailures++;
+          } else {
+            samples.push({ offset: offset, rtt: rtt });
+            consecutiveFailures = 0;
+          }
+        }
+        return step();
+      }).catch(function(e){
+        failures.push(e && e.code ? e.code : "network");
+        consecutiveFailures++;
+        return step();
+      });
+    }
+    return step();
+  }
+  function syncFailureReason(failures){
+    if (failures.indexOf("abnormal") >= 0) {
+      return "時刻サービスの応答形式、または時刻差が異常でした";
+    }
+    if (failures.indexOf("timeout") >= 0) return "時刻サービスの応答が遅すぎました";
+    if (failures.indexOf("http") >= 0) return "時刻サービスがエラーを返しました";
+    return "時刻サービスへ接続できませんでした";
+  }
+  function finishSync(analysis, failures){
+    if (!analysis || analysis.spread > 2000) {
+      var reason = analysis
+        ? "時刻サンプルのばらつきが大きすぎました"
+        : syncFailureReason(failures);
+      var learnedSync = learnedStats(learnData).syncOffsetMs;
+      var fallback = learnedSync != null ? learnedSync : 0;
+      setOffsetFromDevice(fallback);
+      syncOkThisRun = false;
+      syncWarning = reason + (learnedSync != null
+        ? "。試験で学習した時刻補正" + signedMs(learnedSync) + "で進めます。"
+        : "。端末時刻で進めます。");
+      els["ro-sync"].textContent = learnedSync != null
+        ? "同期失敗 → 学習した補正 " + signedMs(learnedSync) + "を使用"
+        : "同期失敗 → 端末時刻を使用";
+      els["ro-sync"].className = "v bad";
+      els["ro-sync-quality"].textContent = "低（" + reason + "）";
+      els["ro-sync-quality"].className = "v bad";
+      els["clock-source"].textContent = learnedSync != null
+        ? "学習した時刻補正（同期失敗）" : "端末時刻（同期失敗）";
+      log("時刻同期に失敗: " + reason + "。" +
+        (learnedSync != null ? "学習した補正で進めます" : "端末時刻で進めます"));
+      return { ok: false, offset: fallback, reason: reason };
+    }
+    var grade = "低";
+    if (analysis.used >= 3 && analysis.spread <= 60 && analysis.rtt <= 350) grade = "高";
+    else if (analysis.used >= 2 && analysis.spread <= 180 && analysis.rtt <= 900) grade = "中";
+    var estimatedError = Math.round(
+      analysis.spread / 2 + analysis.rtt / 4 + (analysis.used < 3 ? 250 : 0)
+    );
+    setOffsetFromDevice(analysis.offset);
+    syncOkThisRun = true;
+    syncWarning = grade === "低"
+      ? "同期品質が低いため、数百ms程度ずれる可能性があります。"
+      : "";
+    els["ro-sync"].textContent = "補正 " + signedMs(analysis.offset);
+    els["ro-sync"].className = "v good";
+    els["ro-sync-quality"].textContent =
+      grade + "（推定誤差±" + estimatedError + "ms・ばらつき±" +
+      Math.round(analysis.spread / 2) + "ms・往復" + Math.round(analysis.rtt) +
+      "ms・" + analysis.used + "/" + analysis.total + "回採用）";
+    els["ro-sync-quality"].className = "v " + (grade === "低" ? "bad" : "good");
+    els["clock-source"].textContent = "日本標準時（同期済み・品質" + grade + "）";
+    log("日本標準時に同期: 補正 " + signedMs(analysis.offset) +
+        "、品質" + grade + "、ばらつき±" + Math.round(analysis.spread / 2) + "ms");
+    return { ok: true, offset: analysis.offset, grade: grade };
+  }
+  function syncTime(budgetMs){
+    var deadline = performance.now() + Math.max(500, budgetMs);
+    return collectSamples(SYNC_SOURCES[0], 5, deadline).then(function(primary){
+      var primaryAnalysis = analyzeSamples(primary.samples);
+      if (primaryAnalysis && primaryAnalysis.used >= 3) {
+        return finishSync(primaryAnalysis, primary.failures);
+      }
+      if (performance.now() < deadline - 300) {
+        return collectSamples(SYNC_SOURCES[1], 3, deadline).then(function(secondary){
+          var secondaryAnalysis = analyzeSamples(secondary.samples);
+          var chosen = null;
+          if (primaryAnalysis && secondaryAnalysis) {
+            chosen = primaryAnalysis.used >= secondaryAnalysis.used
+              ? primaryAnalysis : secondaryAnalysis;
+          } else {
+            chosen = primaryAnalysis || secondaryAnalysis;
+          }
+          return finishSync(chosen, primary.failures.concat(secondary.failures));
+        });
+      }
+      return finishSync(primaryAnalysis, primary.failures);
+    }).catch(function(){
+      return finishSync(null, ["network"]);
+    });
+  }
+
+  // ---------- latency measurement ----------
+  function sleep(ms){
+    return new Promise(function(resolve){ setTimeout(resolve, ms); });
+  }
+  function waitFor(cond, timeoutMs, token, pollMs){
+    return new Promise(function(resolve){
+      var start = performance.now();
+      (function poll(){
+        if (token !== prepToken) return resolve(false);
+        var ok = false;
+        try { ok = !!cond(); } catch (e) { ok = false; }
+        if (ok) return resolve(true);
+        if (performance.now() - start > timeoutMs) return resolve(false);
+        setTimeout(poll, pollMs || 25);
+      })();
+    });
+  }
+  function measureLatency(token, deadlineEpoch){
+    prepMeasuring = true;
+    audioConfirmed = false;
+    cmd("mute");
+    cmd("setVolume", [0]);
+    cmd("seekTo", [0, true]);
+    var tCmd = performance.now();
+    cmd("playVideo");
+
+    var work = waitFor(function(){
+      return info.playerState === 1 && infoAgeMs() < 2000;
+    }, 6000, token, 5).then(function(ok){
+      if (token !== prepToken) return { ok: false, cancelled: true };
+      if (!ok) {
+        prepWarning = "プレイヤーが再生命令に応答していません。発火時に再送と読み直しを試みます。";
+        updateLatencyReadout();
+        log("無音再生が始まりませんでした（プレイヤー未応答）");
+        return { ok: false };
+      }
+      log("無音再生OK（初回遅れ " + Math.round(performance.now() - tCmd) + "ms）");
+      return waitFor(function(){
+        var p = estimatedPos();
+        return p != null && p >= 0.8;
+      }, 2500, token).then(function(){
+        if (token !== prepToken) return { ok: false, cancelled: true };
+        // 音量0のまま無音解除を確認し、準備中の音漏れを防ぐ。
+        cmd("unMute");
+        cmd("setVolume", [0]);
+        return sleep(450);
+      }).then(function(){
+        if (token !== prepToken) return { ok: false, cancelled: true };
+        audioConfirmed = info.muted === false && infoAgeMs() < 2000;
+        if (!audioConfirmed) {
+          prepWarning = "音声解除を確認できませんでした。発火後に解除を繰り返します。";
+        }
+        log(audioConfirmed ? "音あり再生を確認（準備中は音量0）" : "無音のまま（発火時に解除を試みます）");
+        cmd("pauseVideo");
+        cmd("seekTo", [0, true]);
+        cmd("setVolume", [0]);
+        return waitFor(function(){
+          var p = estimatedPos();
+          return info.playerState !== 1 && p != null && p < 0.35;
+        }, 2500, token);
+      }).then(function(){
+        if (token !== prepToken) return { ok: false, cancelled: true };
+        if (correctedNow() > deadlineEpoch - 2500) {
+          cmd("setVolume", [100]);
+          if (audioConfirmed) cmd("unMute"); else cmd("mute");
+          log("発火が近いため2回目の遅れ実測を省略");
+          updateLatencyReadout();
+          return { ok: true, skipped: true };
+        }
+        if (audioConfirmed) cmd("unMute"); else cmd("mute");
+        cmd("setVolume", [0]);
+        var t2 = performance.now();
+        cmd("playVideo");
+        return waitFor(function(){
+          return info.playerState === 1 && infoAgeMs() < 2000;
+        }, 4000, token, 5).then(function(ok2){
+          if (token !== prepToken) return { ok: false, cancelled: true };
+          if (ok2) {
+            rawLatencyThisRun = clamp(Math.round(performance.now() - t2), 0, 2500);
+            var bias = learnedStats(learnData).biasMs;
+            latencyMs = clamp(rawLatencyThisRun + bias, 0, 2500);
+            latencyMeasured = true;
+            latencySource = bias ? "実測+学習補正" : "実測";
+            log("再生遅れ実測: " + rawLatencyThisRun + "ms" +
+              (bias ? "＋学習ズレ補正" + signedMs(bias) : "") +
+              " → " + latencyMs + "ms早く命令します");
+          } else {
+            prepWarning = "2回目の再生が始まらず、遅れは" +
+              latencySource + "（" + latencyMs + "ms）を使います。";
+            log("2回目の再生が始まらず、遅れ " + latencyMs + "ms を使用");
+          }
+          updateLatencyReadout();
+          cmd("pauseVideo");
+          cmd("seekTo", [0, true]);
+          cmd("setVolume", [100]);
+          if (audioConfirmed) cmd("unMute"); else cmd("mute");
+          return waitFor(function(){
+            return info.playerState !== 1;
+          }, 2000, token).then(function(){
+            return { ok: ok2 };
+          });
+        });
+      });
+    }).catch(function(){
+      if (token === prepToken) {
+        prepWarning = "再生遅れの実測中に問題が起きました。発火時の再送で補います。";
+        updateLatencyReadout();
+      }
+      return { ok: false };
+    });
+
+    return work.then(function(result){
+      if (token === prepToken) prepMeasuring = false;
+      return result;
+    }, function(){
+      if (token === prepToken) prepMeasuring = false;
+      return { ok: false };
+    });
+  }
+
+  // ---------- fire / retry ----------
+  function later(ms, fn){
+    var id = setTimeout(fn, ms);
+    fireTimers.push(id);
+    return id;
+  }
+  function clearFireTimers(){
+    fireTimers.forEach(function(id){
+      clearTimeout(id);
+      clearInterval(id);
+    });
+    fireTimers = [];
+  }
+  function driftMs(){
+    var p = estimatedPos();
+    if (p == null || (state !== "playing" && state !== "firing")) return null;
+    var ideal = (correctedNow() - targetEpoch) / 1000;
+    return (p - ideal) * 1000;
+  }
+  function reloadPlayer(reason){
+    if (state !== "firing" && state !== "playing") return;
+    state = "firing";
+    errorReloaded = true;
+    playerReady = false;
+    resetPlayerInfo();
+    var pos = clamp(Math.floor((correctedNow() - targetEpoch) / 1000), 0, 3600);
+    log(reason + "のため自動再生付きでプレイヤーを読み直します（" + pos + "秒から）");
+    setStatus("再生を再試行中です。", reason + "のため、プレイヤーを読み直しています。",
+      "そのまま待ってください。", "warn");
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    iframe.src = EMBED_ORIGIN + "/embed/" + VIDEO_ID +
+      "?enablejsapi=1&playsinline=1&rel=0&controls=1&modestbranding=1&autoplay=1&start=" + pos;
+    ensureHandshakeTimer();
+    var checks = 0;
+    var iv = setInterval(function(){
+      checks++;
+      handshake();
+      cmd("unMute");
+      cmd("setVolume", [100]);
+      cmd("playVideo");
+      if (info.playerState === 1) {
+        clearInterval(iv);
+        onPlaying(false);
+      } else if (checks >= 12 || state !== "firing") {
+        clearInterval(iv);
+        if (state === "firing") {
+          failPlayback("読み直しても再生が始まりませんでした");
+        }
+      }
+    }, 600);
+    fireTimers.push(iv);
+    updateButtons();
+  }
+  function failPlayback(reason){
+    clearFireTimers();
+    state = "idle";
+    stage.classList.remove("is-playing");
+    var learnedNote = (mode === "test")
+      ? recordTestResult(false, null) : "";
+    setStatus("自動再生できませんでした。",
+      reason + "。" + (mode === "test" ? "もう一度「1. 試験再生」をどうぞ。" : ""),
+      "動画の再生ボタンを今すぐタップしてください。次回は動画を一度タップしてから予約してください。",
+      "warn");
+    log("自動再生失敗: " + reason);
+    updateButtons();
+  }
+  function fire(){
+    if (state !== "armed" && state !== "arming") return;
+    clearFireTimers();
+    state = "firing";
+    prepMeasuring = false;
+    errorReloaded = false;
+    fireLatencyUsed = latencyMs;
+    var firedAt = correctedNow();
+    var ideal = (firedAt - targetEpoch) / 1000;
+    log("再生命令を送信（理想位置 " + ideal.toFixed(2) + "秒）");
+    setStatus("再生命令を送りました。",
+      "「ハイッ！」まであと約" +
+        Math.max(0, Math.round((targetEpoch + HAI_OFFSET_MS - firedAt) / 1000)) + "秒。", "", "");
+    if (ideal > 0.35) cmd("seekTo", [ideal, true]);
+    else if (ideal < -0.05) cmd("seekTo", [0, true]);
+    cmd("setVolume", [100]);
+    if (audioConfirmed) cmd("unMute");
+    cmd("playVideo");
+    if (!audioConfirmed) {
+      later(350, function(){
+        if (state === "firing" || state === "playing") {
+          cmd("unMute"); cmd("setVolume", [100]);
+        }
+      });
+      later(1200, function(){
+        if (state === "firing" || state === "playing") {
+          cmd("unMute"); cmd("setVolume", [100]);
+        }
+      });
+    }
+    later(1500, function(){
+      if (state !== "firing") return;
+      if (info.playerState === 1) return onPlaying(false);
+      log("再生が始まらないため命令を再送");
+      setStatus("再生を再試行中です。", "最初の命令で始まらなかったため、再送しました。",
+        "そのまま待ってください。", "warn");
+      handshake();
+      cmd("unMute");
+      cmd("setVolume", [100]);
+      cmd("playVideo");
+    });
+    later(3400, function(){
+      if (state !== "firing") return;
+      if (info.playerState === 1) return onPlaying(false);
+      if (info.playerState === 3 && infoAgeMs() < 2000) {
+        log("バッファ中のため読み直しを少し待ちます");
+        later(3200, function(){
+          if (state === "firing" && info.playerState !== 1) {
+            reloadPlayer("バッファが終わらない");
+          }
+        });
+      } else {
+        reloadPlayer("再生が始まらない");
+      }
+    });
+    later(15000, function(){
+      if (state === "firing") {
+        failPlayback("再送と読み直しでも再生が始まりませんでした");
+      }
+    });
+    updateButtons();
+  }
+  function onPlaying(manual){
+    if (manual) {
+      if (state === "manual-playing") return;
+      state = "manual-playing";
+      stage.classList.add("is-playing");
+      setStatus("再生中。", "音が出ているか確認してください。", "", "ok");
+      log("手動再生を確認");
+      updateButtons();
+      return;
+    }
+    if (state === "playing") return;
+    clearFireTimers();
+    state = "playing";
+    stage.classList.add("is-playing");
+    var drift = driftMs();
+    log("再生開始を確認" + (drift == null ? "" : "（ズレ " + signedMs(drift) + "）"));
+    var learnedNote = (mode === "test") ? recordTestResult(true, drift) : "";
+    setStatus(mode === "test" ? "再生中・学習済み" : "再生中",
+      "「ハイッ！」まであと約" +
+        Math.max(0, Math.round((targetEpoch + HAI_OFFSET_MS - correctedNow()) / 1000)) +
+        "秒。" + (learnedNote ? " 次は「2. 本番」です。" : ""),
+      "", "ok");
+    updateButtons();
+    if (info.muted === true) {
+      cmd("unMute");
+      cmd("setVolume", [100]);
+      later(900, function(){
+        if (state === "playing" && info.muted === true) {
+          cmd("unMute");
+          cmd("setVolume", [100]);
+          setStatus("音が無音のままです。", "再生とズレ補正は続けています。",
+            "動画を一度タップして音を出してください。", "warn");
+        }
+      });
+    }
+  }
+  function finishPlayback(){
+    clearFireTimers();
+    if (mode === "test" && currentTestRecorded) {
+      pushSample(learnData.correctionSamples, corrections, 0, 1000, 1000);
+      saveLearn();
+    }
+    state = "idle";
+    mode = null;
+    stage.classList.remove("is-playing");
+    setStatus("再生が終わりました。",
+      hasLearned() ? learnedSummary() + "。次は「2. 本番」です。" : "「1. 試験再生」を押してください。",
+      "", "ok");
+    log("再生終了");
+    updateButtons();
+  }
+
+  // drift correction + position readouts
+  setInterval(function(){
+    if (state === "playing" && info.playerState === 1 && infoAgeMs() < 2000) {
+      var d = driftMs();
+      if (d != null) {
+        var now = performance.now();
+        if (Math.abs(d) > 1200 && now - lastCorrectAt > 2500) {
+          var ideal = (correctedNow() - targetEpoch) / 1000;
+          cmd("seekTo", [Math.max(0, ideal), true]);
+          if (currentRate !== 1) {
+            cmd("setPlaybackRate", [1]);
+            currentRate = 1;
+          }
+          corrections++;
+          lastCorrectAt = now;
+          log("ズレ " + signedMs(d) + " → 位置を合わせ直しました");
+        } else if (d < -180 && currentRate !== 1.25 && now - lastCorrectAt > 1200) {
+          cmd("setPlaybackRate", [1.25]);
+          currentRate = 1.25;
+          corrections++;
+          lastCorrectAt = now;
+          log("ズレ " + signedMs(d) + " → 少し速めて追いつきます");
+        } else if (d > 180 && currentRate !== 0.75 && now - lastCorrectAt > 1200) {
+          cmd("setPlaybackRate", [0.75]);
+          currentRate = 0.75;
+          corrections++;
+          lastCorrectAt = now;
+          log("ズレ " + signedMs(d) + " → 少し遅らせます");
+        } else if (Math.abs(d) <= 90 && currentRate !== 1) {
+          cmd("setPlaybackRate", [1]);
+          currentRate = 1;
+          log("ズレ解消。通常速度に戻しました");
+        }
+        updateCorrectReadout();
+      }
+    }
+    if ((state === "playing" || state === "firing") &&
+        info.atPerf > 0 && infoAgeMs() > 3000 && !staleLogged) {
+      staleLogged = true;
+      log("プレイヤーからの応答が途絶えています。再接続を試みます");
+      handshake();
+      ensureHandshakeTimer();
+    }
+
+    var p = estimatedPos();
+    if ((state === "playing" || state === "firing") && p != null && infoAgeMs() < 3000) {
+      var idealPos = (correctedNow() - targetEpoch) / 1000;
+      els["ro-pos"].textContent = p.toFixed(2) + "秒 / " + idealPos.toFixed(2) + "秒";
+      var dr = (p - idealPos) * 1000;
+      var label = Math.abs(dr) <= 90 ? "ほぼ一致" : (dr > 0 ? "進みすぎ" : "遅れ");
+      els["ro-drift"].textContent = signedMs(dr) + "（" + label + "）";
+      els["ro-drift"].className = "v " + (Math.abs(dr) <= 180 ? "good" : "bad");
+    } else if (p != null) {
+      els["ro-pos"].textContent = p.toFixed(2) + "秒 / —";
+      els["ro-drift"].textContent = "—";
+      els["ro-drift"].className = "v";
+    }
+    updatePlayerReadout();
+  }, 250);
+
+  // scheduler
+  setInterval(function(){
+    if (state !== "arming" && state !== "armed") return;
+    var fireAt = targetEpoch - latencyMs;
+    if (correctedNow() >= fireAt &&
+        (prepDone || correctedNow() >= targetEpoch - 1200)) {
+      if (!prepDone) {
+        prepToken++;
+        prepMeasuring = false;
+        log("準備が間に合わないため発火を優先");
+      }
+      fire();
+    }
+  }, 8);
+
+  // ---------- arm ----------
+  function arm(m){
+    prepToken++;
+    var token = prepToken;
+    clearFireTimers();
+    if (manualTimer != null) {
+      clearTimeout(manualTimer);
+      manualTimer = null;
+    }
+    mode = m;
+    state = "arming";
+    prepDone = false;
+    prepWarning = "";
+    syncWarning = "";
+    rawLatencyThisRun = null;
+    fireLatencyUsed = null;
+    syncOkThisRun = false;
+    currentTestRecorded = false;
+    mainWithoutTest = (m === "main" && !hasLearned());
+    applyLearnedInitial(m === "main" ? "本番" : "試験");
+    corrections = 0;
+    currentRate = 1;
+    errorReloaded = false;
+    stage.classList.remove("is-playing");
+    updateCorrectReadout();
+    els.countdown.classList.remove("fired");
+    requestWakeLock();
+    handshake();
+    ensureHandshakeTimer();
+
+    var pressDevice = Date.now();
+    var syncBudget;
+    if (m === "test") {
+      targetEpoch = pressDevice + (syncOffsetMs || 0) + 20000;
+      syncBudget = 7000;
+      els["cd-label"].textContent = "試験再生の開始まで";
+      els["target-label"].textContent = fmtClock(targetEpoch) + "（試験）";
+      els["hai-label"].textContent = fmtClock(targetEpoch + HAI_OFFSET_MS) + "（試験の「ハイッ！」）";
+      setStatus("試験再生の準備中…", "20秒後に自動再生します。画面は開いたままに。", "", "");
+      log("試験再生を予約（20秒後）");
+    } else {
+      targetEpoch = MAIN_TARGET;
+      var remainMs = MAIN_TARGET - correctedNow();
+      syncBudget = clamp(remainMs - 5000, 1500, 12000);
+      els["cd-label"].textContent = "本番の再生開始まで";
+      els["target-label"].textContent = "2026-12-31 23:58:54";
+      els["hai-label"].textContent = "2027-01-01 00:00:00";
+      if (correctedNow() > MAIN_TARGET + HAI_OFFSET_MS) {
+        state = "idle";
+        mode = null;
+        setStatus("本番時刻を過ぎています。",
+          "午後11時58分54秒の再生開始時刻を過ぎています。",
+          "動作確認は「試験再生」でどうぞ。", "warn");
+        log("本番時刻を過ぎているため予約しません");
+        updateButtons();
+        return;
+      }
+      setStatus(mainWithoutTest ? "本番の準備中…（試験再生が推奨）" : "本番の準備中…",
+        mainWithoutTest
+          ? "試験再生の成功がまだありません。止めはしませんが、先に試験が推奨です。"
+          : learnedSummary() + "。画面は開いたままに。",
+        "", mainWithoutTest ? "warn" : "");
+      log("本番を予約（23:58:54）" + (mainWithoutTest
+        ? "。警告: 試験再生未成功のまま本番を開始（推奨は試験再生を先に試すこと）"
+        : ""));
+    }
+    updateButtons();
+
+    syncTime(syncBudget).then(function(result){
+      if (token !== prepToken) return null;
+      if (m === "test") targetEpoch = pressDevice + result.offset + 20000;
+      if (state !== "arming") return null;
+      return measureLatency(token, targetEpoch - latencyMs);
+    }).then(function(){
+      if (token !== prepToken) return;
+      prepDone = true;
+      prepMeasuring = false;
+      if (state === "arming") {
+        state = "armed";
+        var remain = Math.max(0, Math.round((targetEpoch - correctedNow()) / 1000));
+        var warnings = [];
+        if (mainWithoutTest) {
+          warnings.push("試験再生の成功がまだありません。本番の前に試験再生を試すのが推奨です。");
+        }
+        if (syncWarning) warnings.push(syncWarning);
+        if (prepWarning) warnings.push(prepWarning);
+        setStatus(warnings.length ? "準備完了（注意あり）" : "準備完了",
+          "あと約" + remain + "秒で自動再生します。" +
+            (warnings.length ? " " + warnings[0] : ""),
+          prepWarning ? "動画を一度タップしておくと確実です。" : "",
+          warnings.length ? "warn" : "ok");
+        log("準備完了。発火待ち");
+      }
+      updateButtons();
+    }).catch(function(){
+      if (token !== prepToken) return;
+      prepDone = true;
+      prepMeasuring = false;
+      if (state === "arming") {
+        state = "armed";
+        setStatus("準備で問題が起きました。",
+          "時刻同期または遅れ実測を完了できませんでしたが、予約時刻の発火は続けます。",
+          "動画を一度タップして再生・一時停止しておいてください。", "warn");
+        log("準備処理で例外。発火は継続");
+      }
+      updateButtons();
+    });
+  }
+
+  els["btn-test"].addEventListener("click", function(){ arm("test"); });
+  els["btn-main"].addEventListener("click", function(){ arm("main"); });
+  els["btn-now"].addEventListener("click", function(){
+    prepToken++;
+    clearFireTimers();
+    state = "idle";
+    mode = null;
+    prepDone = false;
+    prepMeasuring = false;
+    targetEpoch = correctedNow();
+    requestWakeLock();
+    handshake();
+    ensureHandshakeTimer();
+    cmd("unMute");
+    cmd("setVolume", [100]);
+    cmd("playVideo");
+    setStatus("今すぐ再生命令を送りました。",
+      "音が出れば、本番も同じ経路で鳴ります。",
+      "止める場合は「止める・リセット」を押してください。", "");
+    log("手動再生命令を送信");
+    updateButtons();
+    if (manualTimer != null) clearTimeout(manualTimer);
+    manualTimer = setTimeout(function(){
+      manualTimer = null;
+      if (info.playerState === 1 && state === "idle") {
+        onPlaying(true);
+      } else if (state === "idle" && info.playerState !== 1) {
+        setStatus("再生が始まりませんでした。",
+          "プレイヤーが命令に応答していないか、自動再生が制限されています。",
+          "動画の再生ボタンを直接タップしてください。", "warn");
+        log("手動再生命令に応答がありませんでした");
+      }
+    }, 2500);
+  });
+  els["btn-stop"].addEventListener("click", function(){
+    prepToken++;
+    clearFireTimers();
+    if (manualTimer != null) {
+      clearTimeout(manualTimer);
+      manualTimer = null;
+    }
+    state = "idle";
+    mode = null;
+    prepDone = false;
+    prepMeasuring = false;
+    cmd("pauseVideo");
+    cmd("seekTo", [0, true]);
+    if (currentRate !== 1) {
+      cmd("setPlaybackRate", [1]);
+      currentRate = 1;
+      updateCorrectReadout();
+    }
+    stage.classList.remove("is-playing");
+    els["cd-label"].textContent = "本番の再生開始まで";
+    els["target-label"].textContent = "2026-12-31 23:58:54";
+    els["hai-label"].textContent = "2027-01-01 00:00:00";
+    els.countdown.classList.remove("fired");
+    els["ro-pos"].textContent = "—";
+    els["ro-drift"].textContent = "—";
+    els["ro-drift"].className = "v";
+    setStatus("止めました。",
+      hasLearned() ? learnedSummary() + "。" : "まず「1. 試験再生」を押してください。", "", "");
+    log("停止・リセット");
+    updateButtons();
+  });
+
+  // ---------- clock / countdown rendering ----------
+  var lastClockText = "";
+  var lastCdMain = "";
+  var lastCdFrac = "";
+  function setCountdown(main, frac, fired){
+    if (main !== lastCdMain) {
+      els["cd-main"].textContent = main;
+      lastCdMain = main;
+    }
+    if (frac !== lastCdFrac) {
+      els["cd-frac"].textContent = frac;
+      lastCdFrac = frac;
+    }
+    els.countdown.classList.toggle("fired", !!fired);
+  }
+  function render(){
+    var now = correctedNow();
+    var d = new Date(now + 9 * 3600 * 1000);
+    var clockText = pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" +
+      pad(d.getUTCSeconds()) + "." + pad(d.getUTCMilliseconds(), 3);
+    if (clockText !== lastClockText) {
+      els["now-jst"].textContent = clockText;
+      lastClockText = clockText;
+    }
+
+    var target = ((mode === "test" && (state === "arming" || state === "armed")) ||
+        state === "playing" || state === "firing")
+      ? targetEpoch : MAIN_TARGET;
+    var remain = target - now;
+    if (remain >= 0) {
+      var totalSec = Math.floor(remain / 1000);
+      var h = Math.floor(totalSec / 3600);
+      var mi = Math.floor((totalSec % 3600) / 60);
+      var s = totalSec % 60;
+      var tenth = Math.floor((remain % 1000) / 100);
+      setCountdown(pad(h) + ":" + pad(mi) + ":" + pad(s), "." + tenth, false);
+    } else {
+      var haiIn = target + HAI_OFFSET_MS - now;
+      if (haiIn > 0) {
+        setCountdown("再生中", " ハイッまで " + (haiIn / 1000).toFixed(1) + "秒", true);
+      } else if (-remain < HAI_OFFSET_MS + 30000) {
+        setCountdown("ハイッ！", " あけましておめでとう", true);
+      } else {
+        setCountdown("--:--:--", ".-", true);
+      }
+    }
+    requestAnimationFrame(render);
+  }
+
+  var resetArmed = false;
+  var resetTimer = null;
+  els["btn-reset-learning"].addEventListener("click", function(){
+    if (!resetArmed) {
+      resetArmed = true;
+      els["btn-reset-learning"].textContent = "もう一度押すと学習データを消します";
+      els["btn-reset-learning"].className = "armed";
+      if (resetTimer != null) clearTimeout(resetTimer);
+      resetTimer = setTimeout(function(){
+        resetArmed = false;
+        els["btn-reset-learning"].textContent = "学習データをリセット";
+        els["btn-reset-learning"].className = "";
+      }, 4000);
+      return;
+    }
+    resetArmed = false;
+    if (resetTimer != null) clearTimeout(resetTimer);
+    els["btn-reset-learning"].textContent = "学習データをリセット";
+    els["btn-reset-learning"].className = "";
+    learnData = emptyLearn();
+    try { window.localStorage.removeItem(LEARN_KEY); } catch (e) { /* メモリ内のみ */ }
+    if (state === "idle") {
+      latencyMs = 350;
+      latencyMeasured = false;
+      latencySource = "仮値・未測定";
+    }
+    updateLearnedUI();
+    updateLatencyReadout();
+    setStatus("学習データを消しました。", "まず「1. 試験再生」を押してください。", "", "");
+    log("学習データをリセットしました");
+  });
+
+  loadLearn();
+  updateLearnedUI();
+  applyLearnedInitial("画面を開いた時");
+  updateLatencyReadout();
+  updateCorrectReadout();
+  updatePlayerReadout();
+  updateButtons();
+  handshake();
+  ensureHandshakeTimer();
+  requestAnimationFrame(render);
+  log("画面を開きました。ボタンを押すと準備を始めます");
+})();
+</script>
+</body>
+</html>
